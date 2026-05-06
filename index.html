@@ -1,0 +1,3002 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Mr RHAFF SERVICE — Boutique Digitale Premium</title>
+<meta name="description" content="Mr RHAFF SERVICE — Boutique digitale premium : PayPal, Netflix, TikTok, VPN, ChatGPT. Livraison rapide, prix accessibles en Afrique."/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Clash+Display:wght@400;500;600;700&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+/* ═══════════════════════════════════════════
+   VARIABLES
+═══════════════════════════════════════════ */
+:root{
+  --red:#d01414;
+  --red2:#b00e0e;
+  --red-dim:rgba(208,20,20,.09);
+  --red-glow:rgba(208,20,20,.22);
+  --violet:#7c3aed;
+  --violet2:#6d28d9;
+  --violet-dim:rgba(124,58,237,.09);
+  --violet-glow:rgba(124,58,237,.22);
+  --white:#1a1228;
+  --off-white:#f7f5ff;
+  --bg:#ffffff;
+  --bg2:#f8f6ff;
+  --bg3:#f0ecff;
+  --border:rgba(124,58,237,.12);
+  --border2:rgba(124,58,237,.2);
+  --muted:#8b80a8;
+  --text:#1a1228;
+  --wa:#25d366;
+  --radius:14px;
+  --radius-lg:22px;
+  --nav-h:70px;
+  --font-h:'Clash Display',sans-serif;
+  --font-b:'Outfit',sans-serif;
+  --grad:linear-gradient(135deg,var(--red),var(--violet));
+  --grad2:linear-gradient(135deg,var(--violet),var(--red));
+}
+
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;overflow-x:hidden;}
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:var(--font-b);
+  font-size:15px;
+  line-height:1.6;
+  overflow-x:hidden;
+  width:100%;
+  max-width:100vw;
+  overscroll-behavior-x:none;
+}
+::-webkit-scrollbar{width:5px}
+::-webkit-scrollbar-track{background:#f0ecff}
+::-webkit-scrollbar-thumb{background:var(--violet);border-radius:3px}
+
+/* ═══════════════════════════════════════════
+   CANVAS PARTICULES
+═══════════════════════════════════════════ */
+#particles-canvas{
+  position:fixed;top:0;left:0;
+  width:100%;height:100%;
+  pointer-events:none;
+  z-index:9999;
+  opacity:1;
+}
+
+/* ═══════════════════════════════════════════
+   HEADER — UNE SEULE LIGNE
+═══════════════════════════════════════════ */
+header{
+  position:fixed;top:0;left:0;right:0;z-index:1000;
+  height:var(--nav-h);
+  display:flex;align-items:center;gap:12px;
+  padding:0 16px;
+  background:rgba(255,255,255,0.95);
+  backdrop-filter:blur(20px);
+  border-bottom:1px solid var(--border2);
+  box-shadow:0 2px 20px rgba(124,58,237,.08);
+  flex-wrap:nowrap;
+  overflow:hidden;
+}
+
+/* Logo rond */
+.logo-wrap{
+  display:flex;align-items:center;gap:10px;
+  text-decoration:none;flex-shrink:0;
+  min-width:0;
+}
+.logo-img-box{
+  width:40px;height:40px;border-radius:50%;
+  overflow:hidden;
+  background:var(--grad);
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--font-h);font-weight:700;font-size:14px;color:#fff;
+  flex-shrink:0;position:relative;
+  box-shadow:0 4px 14px rgba(124,58,237,.3);
+}
+.logo-img-box img{
+  width:100%;height:100%;object-fit:cover;
+  position:absolute;inset:0;
+  display:none;border-radius:50%;
+}
+.logo-img-box img.loaded{display:block;}
+
+/* Nom logo structuré */
+.logo-name-wrap{
+  display:flex;flex-direction:column;line-height:1.1;
+  min-width:0;
+}
+.logo-name-main{
+  font-family:var(--font-h);font-weight:700;font-size:14px;
+  background:var(--grad);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+  letter-spacing:.3px;white-space:nowrap;
+}
+.logo-name-sub{
+  font-family:var(--font-b);font-weight:500;font-size:10px;
+  color:var(--muted);letter-spacing:2px;text-transform:uppercase;white-space:nowrap;
+}
+
+/* Search centre */
+.search-wrap{
+  flex:1;
+  position:relative;
+  min-width:0;
+}
+.search-input{
+  width:100%;
+  padding:10px 16px 10px 40px;
+  background:#fff;
+  border:1.5px solid var(--border2);
+  border-radius:100px;
+  color:var(--text);
+  font-family:var(--font-b);font-size:13px;
+  outline:none;transition:border-color .22s;
+  box-shadow:0 2px 10px rgba(124,58,237,.08);
+}
+.search-input:focus{border-color:var(--violet);box-shadow:0 0 0 3px rgba(124,58,237,.12);}
+.search-input::placeholder{color:var(--muted);}
+.search-icon{
+  position:absolute;left:13px;top:50%;
+  transform:translateY(-50%);
+  color:var(--muted);font-size:15px;pointer-events:none;
+}
+
+/* Boutons droite */
+.header-right{
+  display:flex;align-items:center;gap:8px;flex-shrink:0;
+}
+.cart-btn{
+  width:44px;height:44px;
+  background:var(--red-dim);
+  border:1px solid rgba(224,32,32,.3);
+  border-radius:10px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  font-size:20px;position:relative;
+  transition:all .22s;
+}
+.cart-btn:hover{background:var(--red);border-color:var(--red);}
+.cart-badge{
+  position:absolute;top:-6px;right:-6px;
+  min-width:20px;height:20px;
+  background:var(--red);
+  border-radius:100px;
+  font-size:11px;font-weight:700;
+  display:flex;align-items:center;justify-content:center;
+  padding:0 5px;
+  display:none;
+}
+.cart-badge.show{display:flex;}
+
+.hamburger{
+  width:44px;height:44px;
+  background:var(--bg3);
+  border:1px solid var(--border2);
+  border-radius:10px;cursor:pointer;
+  display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:5px;
+  transition:all .22s;
+}
+.hamburger:hover{border-color:var(--violet);}
+.hamburger span{
+  display:block;width:18px;height:2px;
+  background:var(--text);border-radius:2px;
+  transition:all .3s;
+}
+.hamburger.open span:nth-child(1){transform:translateY(7px) rotate(45deg);}
+.hamburger.open span:nth-child(2){opacity:0;}
+.hamburger.open span:nth-child(3){transform:translateY(-7px) rotate(-45deg);}
+
+/* ═══════════════════════════════════════════
+   MENU LATÉRAL (DRAWER)
+═══════════════════════════════════════════ */
+.drawer-overlay{
+  position:fixed;inset:0;z-index:1100;
+  background:rgba(0,0,0,0);
+  pointer-events:none;transition:background .3s;
+}
+.drawer-overlay.open{
+  background:rgba(100,80,160,.45);
+  pointer-events:all;backdrop-filter:blur(4px);
+}
+.drawer{
+  position:fixed;top:0;right:-380px;bottom:0;z-index:1200;
+  width:360px;
+  background:#fff;
+  border-left:1.5px solid var(--border2);
+  transition:right .33s cubic-bezier(.4,0,.2,1);
+  display:flex;flex-direction:column;
+  overflow-y:auto;
+  box-shadow:-8px 0 40px rgba(124,58,237,.12);
+}
+.drawer.open{right:0;}
+
+.drawer-head{
+  padding:24px 22px 20px;
+  border-bottom:1px solid var(--border);
+  display:flex;justify-content:space-between;align-items:center;
+}
+.drawer-title{
+  font-family:var(--font-h);font-size:19px;font-weight:700;
+  background:var(--grad);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+}
+.drawer-close{
+  width:34px;height:34px;
+  background:var(--bg3);border:1px solid var(--border2);
+  border-radius:8px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  font-size:17px;color:var(--muted);transition:all .2s;
+}
+.drawer-close:hover{color:var(--white);border-color:var(--red);}
+
+/* Tabs dans le drawer */
+.drawer-tabs{
+  display:flex;gap:4px;padding:16px 22px 0;
+}
+.dtab{
+  flex:1;padding:10px 6px;
+  text-align:center;font-family:var(--font-h);
+  font-size:13px;font-weight:600;
+  cursor:pointer;border-radius:9px;
+  color:var(--muted);transition:all .2s;
+  border:1px solid transparent;
+}
+.dtab.active{
+  background:var(--grad);color:#fff;
+}
+
+.drawer-body{padding:20px 22px;flex:1;}
+
+/* Panier dans le drawer */
+.cart-empty{
+  text-align:center;padding:40px 0;
+  color:var(--muted);font-size:14px;
+}
+.cart-empty-icon{font-size:48px;margin-bottom:12px;}
+
+.cart-item{
+  display:flex;align-items:center;gap:12px;
+  padding:12px 0;
+  border-bottom:1px solid var(--border);
+}
+.cart-item-emoji{
+  width:44px;height:44px;border-radius:10px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:22px;flex-shrink:0;
+}
+.cart-item-info{flex:1;}
+.cart-item-name{font-weight:600;font-size:13px;line-height:1.3;}
+.cart-item-price{
+  font-family:var(--font-h);font-size:14px;font-weight:700;
+  background:var(--grad);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+}
+.cart-item-del{
+  width:28px;height:28px;border-radius:7px;
+  background:var(--red-dim);border:1px solid rgba(224,32,32,.2);
+  cursor:pointer;display:flex;align-items:center;justify-content:center;
+  font-size:13px;color:var(--red);transition:all .2s;flex-shrink:0;
+}
+.cart-item-del:hover{background:var(--red);color:#fff;}
+
+.cart-total{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:16px 0 8px;
+  border-top:1px solid var(--border);margin-top:4px;
+}
+.cart-total-label{font-family:var(--font-h);font-weight:600;font-size:15px;}
+.cart-total-price{
+  font-family:var(--font-h);font-size:22px;font-weight:700;
+  background:var(--grad);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+}
+
+.btn-order{
+  width:100%;padding:15px;
+  background:var(--grad);
+  color:#fff;border:none;border-radius:12px;
+  font-family:var(--font-h);font-weight:700;font-size:15px;
+  cursor:pointer;transition:all .25s;
+  display:flex;align-items:center;justify-content:center;gap:9px;
+  text-decoration:none;margin-top:16px;
+}
+.btn-order:hover{opacity:.88;transform:translateY(-2px);box-shadow:0 12px 30px var(--red-glow);}
+
+/* Auth dans le drawer */
+.auth-tabs2{
+  display:flex;gap:4px;
+  background:var(--bg3);border-radius:10px;padding:4px;
+  margin-bottom:20px;
+}
+.atab{
+  flex:1;padding:9px;text-align:center;
+  font-family:var(--font-h);font-size:13px;font-weight:600;
+  cursor:pointer;border-radius:7px;color:var(--muted);transition:all .2s;
+}
+.atab.active{background:var(--grad);color:#fff;}
+
+.form-group{margin-bottom:15px;}
+.form-label{
+  display:block;font-size:11px;font-weight:600;
+  text-transform:uppercase;letter-spacing:.9px;
+  color:var(--muted);margin-bottom:7px;
+}
+.form-input{
+  width:100%;padding:12px 15px;
+  background:#fff;
+  border:1.5px solid var(--border2);
+  border-radius:10px;color:var(--text);
+  font-family:var(--font-b);font-size:14px;
+  outline:none;transition:border-color .2s;
+  box-shadow:inset 0 1px 3px rgba(124,58,237,.06);
+}
+.form-input:focus{border-color:var(--violet);}
+.form-input::placeholder{color:var(--muted);}
+
+.btn-submit{
+  width:100%;padding:13px;
+  background:var(--grad);
+  color:#fff;border:none;border-radius:10px;
+  font-family:var(--font-h);font-weight:700;font-size:14px;
+  cursor:pointer;transition:all .22s;margin-bottom:16px;
+}
+.btn-submit:hover{opacity:.88;}
+.btn-submit:disabled{opacity:.5;cursor:not-allowed;}
+
+.or-divider{
+  text-align:center;color:var(--muted);font-size:12px;
+  position:relative;margin:16px 0;
+}
+.or-divider::before,.or-divider::after{
+  content:'';position:absolute;top:50%;
+  width:calc(50% - 24px);height:1px;background:var(--border);
+}
+.or-divider::before{left:0}.or-divider::after{right:0}
+
+.social-btns{display:flex;flex-direction:column;gap:9px;}
+.btn-social{
+  width:100%;padding:12px;
+  background:var(--bg3);border:1px solid var(--border2);
+  border-radius:10px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;gap:10px;
+  font-family:var(--font-b);font-size:13px;font-weight:600;
+  color:var(--white);transition:all .2s;
+}
+.btn-social:hover{border-color:var(--violet);}
+
+.auth-msg{
+  padding:11px 14px;border-radius:9px;font-size:13px;
+  margin-bottom:14px;display:none;
+}
+.auth-msg.error{background:rgba(224,32,32,.12);border:1px solid rgba(224,32,32,.3);color:#f87171;}
+.auth-msg.success{background:rgba(52,211,153,.1);border:1px solid rgba(52,211,153,.3);color:#34d399;}
+.auth-msg.show{display:block;}
+
+/* Profil connecté */
+.user-profile-card{
+  background:var(--bg3);border:1px solid var(--border2);
+  border-radius:14px;padding:20px;margin-bottom:16px;
+}
+.user-av{
+  width:52px;height:52px;border-radius:50%;
+  background:var(--grad);
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--font-h);font-weight:700;font-size:20px;
+  margin-bottom:12px;overflow:hidden;
+}
+.user-av img{width:100%;height:100%;object-fit:cover;border-radius:50%;}
+.user-name-d{font-family:var(--font-h);font-size:17px;font-weight:700;}
+.user-email-d{font-size:12px;color:var(--muted);margin-top:3px;}
+.btn-signout{
+  width:100%;padding:11px;
+  background:rgba(224,32,32,.1);
+  border:1px solid rgba(224,32,32,.25);
+  border-radius:10px;cursor:pointer;
+  font-family:var(--font-h);font-weight:600;font-size:13px;
+  color:#f87171;transition:all .2s;margin-top:12px;
+}
+.btn-signout:hover{background:rgba(224,32,32,.2);}
+
+/* ═══════════════════════════════════════════
+   HERO
+═══════════════════════════════════════════ */
+.hero{
+  min-height:100vh;
+  display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+  text-align:center;
+  padding:calc(var(--nav-h) + 50px) 24px 80px;
+  position:relative;z-index:1;
+}
+.hero-badge{
+  display:inline-flex;align-items:center;gap:8px;
+  padding:6px 16px;
+  background:var(--violet-dim);
+  border:1px solid rgba(124,58,237,.35);
+  border-radius:100px;
+  font-size:12px;font-weight:600;color:#a78bfa;
+  letter-spacing:.5px;margin-bottom:28px;
+  animation:fadeDown .6s ease both;
+}
+.hero-badge::before{
+  content:'';width:7px;height:7px;
+  background:#a78bfa;border-radius:50%;
+  animation:blink 2s infinite;
+}
+@keyframes blink{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(1.4)}}
+
+.hero h1{
+  font-family:var(--font-h);
+  font-size:clamp(36px,8vw,88px);
+  font-weight:700;line-height:1.02;
+  letter-spacing:-1.5px;
+  margin-bottom:24px;
+  animation:fadeDown .7s .1s ease both;
+}
+.h1-white{color:var(--white);}
+.h1-grad{
+  background:var(--grad);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+}
+.hero-sub{
+  max-width:540px;font-size:17px;
+  color:rgba(255,255,255,.55);line-height:1.7;
+  margin-bottom:42px;
+  animation:fadeDown .8s .2s ease both;
+}
+.hero-ctas{
+  display:flex;gap:14px;flex-wrap:wrap;justify-content:center;
+  animation:fadeDown .9s .3s ease both;
+}
+.btn-primary{
+  padding:14px 32px;
+  background:var(--grad);
+  color:#fff;border:none;border-radius:12px;
+  font-family:var(--font-h);font-weight:700;font-size:15px;
+  cursor:pointer;transition:all .25s;
+  text-decoration:none;display:inline-flex;align-items:center;gap:8px;
+}
+.btn-primary:hover{transform:translateY(-3px);box-shadow:0 14px 35px var(--red-glow);}
+.btn-ghost{
+  padding:13px 28px;
+  background:transparent;color:var(--white);
+  border:1px solid var(--border2);border-radius:12px;
+  font-family:var(--font-h);font-weight:600;font-size:15px;
+  cursor:pointer;transition:all .25s;
+  text-decoration:none;display:inline-flex;align-items:center;gap:8px;
+}
+.btn-ghost:hover{border-color:var(--violet);color:#a78bfa;transform:translateY(-3px);}
+
+.hero-kpis{
+  display:flex;gap:52px;flex-wrap:wrap;justify-content:center;
+  margin-top:68px;
+  animation:fadeUp .8s .5s ease both;
+}
+.kpi{text-align:center;}
+.kpi-n{
+  font-family:var(--font-h);font-size:40px;font-weight:700;
+  background:var(--grad);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+  line-height:1;
+}
+.kpi-l{font-size:13px;color:var(--muted);margin-top:5px;}
+
+@keyframes fadeDown{from{opacity:0;transform:translateY(-20px)}to{opacity:1;transform:translateY(0)}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+
+/* ═══════════════════════════════════════════
+   SECTIONS
+═══════════════════════════════════════════ */
+section{padding:90px 24px;position:relative;z-index:1;}
+.container{max-width:1280px;margin:0 auto;}
+.section-tag{
+  display:inline-block;
+  padding:5px 14px;
+  background:var(--violet-dim);
+  border:1px solid rgba(124,58,237,.3);
+  border-radius:100px;
+  font-size:11px;font-weight:600;color:#a78bfa;
+  letter-spacing:1.2px;text-transform:uppercase;
+  margin-bottom:16px;
+}
+.section-title{
+  font-family:var(--font-h);
+  font-size:clamp(26px,5vw,46px);
+  font-weight:700;line-height:1.1;
+  margin-bottom:12px;
+}
+.section-sub{font-size:15px;color:var(--muted);line-height:1.7;max-width:500px;}
+.section-header{text-align:center;margin-bottom:56px;}
+.section-header .section-sub{margin:12px auto 0;}
+
+/* ═══════════════════════════════════════════
+   FILTRES CATÉGORIES
+═══════════════════════════════════════════ */
+.filters{
+  display:flex;gap:9px;flex-wrap:wrap;
+  justify-content:center;margin-bottom:44px;
+}
+.filt{
+  padding:9px 20px;border-radius:100px;
+  border:1px solid var(--border2);background:transparent;
+  color:var(--muted);font-family:var(--font-b);font-size:13px;font-weight:500;
+  cursor:pointer;transition:all .22s;
+}
+.filt:hover{border-color:var(--violet);color:#a78bfa;}
+.filt.active{
+  background:var(--grad);border-color:transparent;color:#fff;font-weight:700;
+}
+
+/* ═══════════════════════════════════════════
+   GRILLE PRODUITS
+═══════════════════════════════════════════ */
+.products-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(280px,1fr));
+  gap:20px;
+}
+.pcard{
+  background:var(--bg2);
+  border:1px solid var(--border);
+  border-radius:var(--radius-lg);
+  overflow:hidden;cursor:pointer;
+  transition:all .32s cubic-bezier(.4,0,.2,1);
+  position:relative;
+  display:flex;flex-direction:column;
+}
+.pcard:hover{
+  border-color:rgba(124,58,237,.5);
+  transform:translateY(-8px);
+  box-shadow:0 28px 60px rgba(0,0,0,.5),0 0 0 1px rgba(124,58,237,.2);
+}
+.pcard.hidden{display:none;}
+
+/* Badge */
+.pbadge{
+  position:absolute;top:13px;right:13px;
+  padding:4px 11px;border-radius:100px;
+  font-size:10px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;
+}
+.badge-hot{background:rgba(224,32,32,.2);color:#f87171;border:1px solid rgba(224,32,32,.3);}
+.badge-new{background:rgba(52,211,153,.1);color:#34d399;border:1px solid rgba(52,211,153,.25);}
+.badge-vpn{background:rgba(124,58,237,.15);color:#a78bfa;border:1px solid rgba(124,58,237,.3);}
+.badge-form{background:rgba(251,191,36,.1);color:#fbbf24;border:1px solid rgba(251,191,36,.25);}
+
+/* Header carte */
+.pcard-top{
+  height:120px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:50px;position:relative;overflow:hidden;
+}
+.pcard-top-bg{
+  position:absolute;inset:0;opacity:.18;
+  transition:opacity .3s;
+}
+.pcard:hover .pcard-top-bg{opacity:.3;}
+.pcard-emoji{position:relative;z-index:1;filter:drop-shadow(0 4px 12px rgba(0,0,0,.4));}
+
+/* ── Bouton upload image produit ── */
+.btn-img-upload{
+  position:absolute;bottom:8px;right:8px;
+  width:32px;height:32px;border-radius:8px;
+  background:rgba(255,255,255,0.92);
+  border:1.5px solid var(--border2);
+  cursor:pointer;font-size:15px;
+  display:flex;align-items:center;justify-content:center;
+  transition:all .2s;z-index:5;
+  box-shadow:0 2px 8px rgba(0,0,0,.12);
+}
+.btn-img-upload:hover{background:#fff;border-color:var(--violet);transform:scale(1.1);}
+
+.pcard-body{padding:18px 18px 0;flex:1;}
+.pcard-name{
+  font-family:var(--font-h);font-size:15px;font-weight:700;
+  margin-bottom:6px;line-height:1.3;
+}
+
+/* Description avec animation typewriter au scroll */
+.pcard-desc{
+  font-size:12.5px;color:var(--muted);line-height:1.6;
+  margin-bottom:14px;min-height:40px;
+}
+.pcard-desc.typing .char{
+  opacity:0;animation:charIn .02s forwards;
+}
+@keyframes charIn{to{opacity:1}}
+
+.pcard-tags{
+  display:flex;flex-wrap:wrap;gap:5px;
+  padding:0 18px 12px;
+}
+.ptag{
+  padding:3px 9px;background:var(--bg3);
+  border-radius:6px;font-size:11px;color:var(--muted);
+}
+.pcard-foot{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:12px 18px 18px;
+}
+.pcard-price{
+  font-family:var(--font-h);font-size:21px;font-weight:700;
+  background:var(--grad);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+}
+.pcard-price small{font-size:12px;color:var(--muted);margin-left:3px;-webkit-text-fill-color:var(--muted);}
+
+/* Bouton ajouter au panier */
+.btn-add{
+  display:inline-flex;align-items:center;gap:7px;
+  padding:10px 18px;
+  background:var(--grad);
+  color:#fff;border:none;border-radius:10px;
+  font-family:var(--font-h);font-weight:700;font-size:12px;
+  cursor:pointer;transition:all .22s;
+  white-space:nowrap;
+}
+.btn-add:hover{opacity:.85;transform:scale(1.04);}
+.btn-add.added{
+  background:rgba(52,211,153,.15);
+  border:1px solid rgba(52,211,153,.3);
+  color:#34d399;
+}
+
+/* Bouton WhatsApp par produit */
+.btn-wa-card{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:9px 14px;
+  background:#25d366;color:#fff;
+  border:none;border-radius:9px;
+  font-family:var(--font-h);font-weight:700;font-size:12px;
+  cursor:pointer;transition:all .22s;text-decoration:none;
+  white-space:nowrap;
+}
+.btn-wa-card:hover{background:#1db954;transform:scale(1.04);}
+
+/* ═══════════════════════════════════════════
+   SECTION AVANTAGES
+═══════════════════════════════════════════ */
+.features-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(240px,1fr));
+  gap:18px;
+}
+.feat-card{
+  background:var(--bg2);border:1px solid var(--border);
+  border-radius:var(--radius);padding:26px 22px;
+  transition:all .28s;
+}
+.feat-card:hover{
+  border-color:rgba(124,58,237,.35);
+  transform:translateY(-4px);
+}
+.feat-icon{
+  width:50px;height:50px;border-radius:12px;
+  background:var(--violet-dim);
+  border:1px solid rgba(124,58,237,.25);
+  display:flex;align-items:center;justify-content:center;
+  font-size:22px;margin-bottom:16px;
+}
+.feat-title{
+  font-family:var(--font-h);font-size:16px;font-weight:700;margin-bottom:8px;
+}
+.feat-desc{font-size:13px;color:var(--muted);line-height:1.6;}
+
+/* ═══════════════════════════════════════════
+   SECTION COMMUNAUTÉ
+═══════════════════════════════════════════ */
+.comm-section{
+  padding:80px 24px;text-align:center;position:relative;z-index:1;
+}
+.comm-card{
+  max-width:660px;margin:0 auto;
+  background:linear-gradient(135deg,rgba(37,211,102,.08),rgba(37,211,102,.03));
+  border:1px solid rgba(37,211,102,.22);
+  border-radius:var(--radius-lg);
+  padding:52px 36px;
+}
+.comm-icon{font-size:56px;margin-bottom:20px;}
+.comm-title{
+  font-family:var(--font-h);font-size:30px;font-weight:700;margin-bottom:12px;
+}
+.comm-desc{font-size:15px;color:var(--muted);max-width:420px;margin:0 auto 32px;line-height:1.7;}
+.btn-comm{
+  display:inline-flex;align-items:center;gap:10px;
+  padding:16px 36px;
+  background:#25d366;color:#fff;
+  border:none;border-radius:12px;
+  font-family:var(--font-h);font-weight:700;font-size:16px;
+  cursor:pointer;transition:all .25s;text-decoration:none;
+}
+.btn-comm:hover{background:#1db954;transform:translateY(-3px);box-shadow:0 16px 40px rgba(37,211,102,.3);}
+
+/* ═══════════════════════════════════════════
+   FOOTER SIMPLIFIÉ
+═══════════════════════════════════════════ */
+footer{
+  background:var(--text);
+  padding:18px 24px;
+  position:relative;z-index:1;
+  text-align:center;
+}
+.footer-bot{
+  font-size:13px;color:#9a90b8;
+}
+.footer-bot strong{color:#c4b5fd;}
+
+/* ═══════════════════════════════════════════
+   TOAST
+═══════════════════════════════════════════ */
+.toast{
+  position:fixed;bottom:26px;right:26px;z-index:9999;
+  padding:13px 20px;background:var(--bg2);
+  border:1px solid var(--border2);border-radius:12px;
+  font-size:14px;box-shadow:0 8px 30px rgba(0,0,0,.5);
+  transform:translateY(100px);opacity:0;
+  transition:all .3s cubic-bezier(.4,0,.2,1);
+  max-width:320px;
+}
+.toast.show{transform:translateY(0);opacity:1;}
+.toast.success{border-color:rgba(52,211,153,.35);color:#34d399;}
+.toast.error{border-color:rgba(224,32,32,.35);color:#f87171;}
+.toast.info{border-color:rgba(124,58,237,.35);color:#a78bfa;}
+
+/* ═══════════════════════════════════════════
+   REVEAL SCROLL
+═══════════════════════════════════════════ */
+.reveal{opacity:0;transform:translateY(30px);transition:opacity .65s ease,transform .65s ease;}
+.reveal.visible{opacity:1;transform:translateY(0);}
+
+/* ═══════════════════════════════════════════
+   ICÔNE PANIER FLOTTANTE
+═══════════════════════════════════════════ */
+.cart-float{
+  position:fixed;bottom:50%;right:22px;z-index:800;
+  transform:translateY(50%);
+  width:54px;height:54px;
+  background:var(--grad);
+  border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-size:22px;cursor:pointer;
+  box-shadow:0 8px 30px var(--red-glow);
+  transition:box-shadow .25s;
+}
+.cart-float:hover{box-shadow:0 12px 35px var(--violet-glow);}
+
+/* Animation panier à l'ajout */
+@keyframes cartBounce{
+  0%   {transform:translateY(50%) scale(1);}
+  15%  {transform:translateY(50%) scale(1.45) rotate(-12deg);}
+  30%  {transform:translateY(50%) scale(0.85) rotate(10deg);}
+  45%  {transform:translateY(50%) scale(1.3) rotate(-8deg);}
+  60%  {transform:translateY(50%) scale(0.92) rotate(5deg);}
+  75%  {transform:translateY(50%) scale(1.15) rotate(-3deg);}
+  90%  {transform:translateY(50%) scale(0.97);}
+  100% {transform:translateY(50%) scale(1);}
+}
+@keyframes cartPulse{
+  0%,100%{box-shadow:0 8px 30px var(--red-glow);}
+  50%    {box-shadow:0 0 0 16px rgba(208,20,20,0), 0 8px 50px var(--violet-glow);}
+}
+@keyframes cartShine{
+  0%  {background-position:200% center;}
+  100%{background-position:-200% center;}
+}
+.cart-float.cart-added{
+  animation:cartBounce .7s cubic-bezier(.36,.07,.19,.97) both,
+            cartPulse .7s ease both;
+  background:linear-gradient(135deg,var(--red),var(--violet),#fff,var(--violet),var(--red));
+  background-size:300% auto;
+  animation:cartBounce .7s cubic-bezier(.36,.07,.19,.97) both,
+            cartShine .7s linear both;
+}
+
+/* Particules d'éjection au clic panier */
+.cart-particle{
+  position:fixed;
+  width:8px;height:8px;
+  border-radius:50%;
+  pointer-events:none;
+  z-index:9998;
+  animation:particleExplode .7s ease-out forwards;
+}
+@keyframes particleExplode{
+  0%  {opacity:1;transform:translate(0,0) scale(1);}
+  100%{opacity:0;transform:translate(var(--tx),var(--ty)) scale(0);}
+}
+
+.cart-float-badge{
+  position:absolute;top:-5px;right:-5px;
+  min-width:22px;height:22px;
+  background:#fff;color:var(--red);
+  border-radius:100px;
+  font-size:11px;font-weight:800;
+  display:none;align-items:center;justify-content:center;
+  padding:0 6px;
+  box-shadow:0 2px 8px rgba(208,20,20,.3);
+}
+.cart-float-badge.show{display:flex;}
+.cart-float-badge.badge-pop{
+  animation:badgePop .35s cubic-bezier(.17,.67,.35,1.4) both;
+}
+@keyframes badgePop{
+  0%  {transform:scale(0);}
+  70% {transform:scale(1.35);}
+  100%{transform:scale(1);}
+}
+
+/* ═══════════════════════════════════════════
+   FORMULAIRE COMMENTAIRE
+═══════════════════════════════════════════ */
+.comment-form-wrap{
+  max-width:680px;margin:52px auto 0;
+  background:#fff;
+  border:1.5px solid var(--border2);
+  border-radius:var(--radius-lg);
+  padding:36px 32px;
+  box-shadow:0 4px 24px rgba(124,58,237,.1);
+  position:relative;
+}
+.comment-form-wrap::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:4px;
+  background:var(--grad);border-radius:var(--radius-lg) var(--radius-lg) 0 0;
+}
+.comment-form-title{
+  font-family:var(--font-h);font-size:20px;font-weight:700;
+  color:var(--text);margin-bottom:6px;
+}
+.comment-form-sub{font-size:13px;color:var(--muted);margin-bottom:24px;}
+.star-picker{display:flex;gap:8px;margin-bottom:20px;}
+.star-pick{
+  font-size:28px;cursor:pointer;
+  color:#ddd;transition:color .15s,transform .15s;
+  line-height:1;
+}
+.star-pick.active,.star-pick:hover{color:#fbbf24;transform:scale(1.2);}
+.comment-row{display:flex;gap:14px;}
+.comment-col{flex:1;min-width:0;}
+.comment-label{
+  display:block;font-size:11px;font-weight:600;
+  text-transform:uppercase;letter-spacing:.8px;
+  color:var(--muted);margin-bottom:7px;
+}
+.comment-input{
+  width:100%;padding:11px 14px;
+  background:#f8f6ff;border:1.5px solid var(--border2);
+  border-radius:10px;color:var(--text);
+  font-family:var(--font-b);font-size:14px;
+  outline:none;transition:border-color .2s;
+  margin-bottom:14px;
+}
+.comment-input:focus{border-color:var(--violet);}
+.comment-input::placeholder{color:var(--muted);}
+textarea.comment-input{resize:vertical;min-height:90px;}
+.btn-comment{
+  padding:13px 32px;
+  background:var(--grad);color:#fff;border:none;
+  border-radius:10px;font-family:var(--font-h);
+  font-weight:700;font-size:14px;cursor:pointer;
+  transition:opacity .2s,transform .2s;
+}
+.btn-comment:hover{opacity:.88;transform:translateY(-2px);}
+.comment-success{
+  padding:14px 16px;
+  background:rgba(52,211,153,.1);
+  border:1.5px solid rgba(52,211,153,.3);
+  border-radius:10px;color:#059669;
+  font-size:14px;font-weight:500;
+  display:none;margin-top:14px;text-align:center;
+}
+.comment-success.show{display:block;}
+
+/* Avis dynamiques */
+.dyn-review{
+  background:#fff;border:1.5px solid var(--border2);
+  border-radius:var(--radius-lg);padding:22px;
+  box-shadow:0 2px 12px rgba(124,58,237,.06);
+  animation:fadeSlideIn .5s ease both;
+  position:relative;overflow:hidden;
+}
+.dyn-review::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:3px;
+  background:var(--grad);
+}
+@keyframes fadeSlideIn{
+  from{opacity:0;transform:translateY(20px);}
+  to{opacity:1;transform:translateY(0);}
+}
+
+/* ═══════════════════════════════════════════
+   CONDITIONS D'UTILISATION
+═══════════════════════════════════════════ */
+.cgu-section{
+  padding:80px 24px;
+  background:#fff;
+  border-top:1.5px solid var(--border2);
+  position:relative;z-index:1;
+}
+.cgu-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(250px,1fr));
+  gap:16px;max-width:1280px;margin:0 auto;
+}
+.cgu-card{
+  background:var(--bg2);
+  border:1.5px solid var(--border2);
+  border-radius:var(--radius);
+  padding:22px 18px;
+  transition:all .25s;
+}
+.cgu-card:hover{
+  border-color:rgba(124,58,237,.35);
+  transform:translateY(-3px);
+  box-shadow:0 10px 28px rgba(124,58,237,.1);
+}
+.cgu-icon{
+  width:44px;height:44px;border-radius:10px;
+  background:linear-gradient(135deg,rgba(124,58,237,.1),rgba(208,20,20,.08));
+  border:1.5px solid rgba(124,58,237,.15);
+  display:flex;align-items:center;justify-content:center;
+  font-size:18px;margin-bottom:12px;
+}
+.cgu-title{
+  font-family:var(--font-h);font-size:14px;font-weight:700;
+  margin-bottom:7px;color:var(--text);
+}
+.cgu-desc{font-size:12.5px;color:var(--muted);line-height:1.65;}
+@media(max-width:900px){
+}
+@media(max-width:640px){
+  .search-wrap{max-width:none;flex:1;}
+  .logo-name{display:none;}
+  .hero-kpis{gap:30px;}
+  .hero h1{letter-spacing:-.5px;}
+  section{padding:65px 18px;}
+  .drawer{width:100vw;}
+  .comm-card{padding:36px 20px;}
+}
+
+/* Spinner */
+.spin{
+  width:20px;height:20px;
+  border:2px solid rgba(124,58,237,.2);
+  border-top-color:var(--violet);
+  border-radius:50%;
+  animation:rot .7s linear infinite;display:inline-block;
+}
+@keyframes rot{to{transform:rotate(360deg)}}
+
+/* ═══════════════════════════════════════════
+   HERO FOND BLANC
+═══════════════════════════════════════════ */
+.hero{
+  min-height:100vh;
+  display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+  text-align:center;
+  padding:calc(var(--nav-h) + 60px) 24px 90px;
+  position:relative;z-index:1;
+  background:linear-gradient(160deg,#fff 0%,#f5f0ff 45%,#fff4f4 100%);
+}
+.hero-badge{
+  display:inline-flex;align-items:center;gap:8px;
+  padding:7px 18px;
+  background:rgba(124,58,237,.08);
+  border:1.5px solid rgba(124,58,237,.2);
+  border-radius:100px;
+  font-size:12px;font-weight:600;color:var(--violet);
+  letter-spacing:.5px;margin-bottom:30px;
+  animation:fadeDown .6s ease both;
+  box-shadow:0 4px 16px rgba(124,58,237,.1);
+}
+.hero-badge::before{
+  content:'';width:7px;height:7px;
+  background:var(--violet);border-radius:50%;
+  animation:blink 2s infinite;
+}
+.hero h1{
+  font-family:var(--font-h);
+  font-size:clamp(36px,8vw,88px);
+  font-weight:700;line-height:1.02;
+  letter-spacing:-1.5px;
+  margin-bottom:24px;
+  animation:fadeDown .7s .1s ease both;
+}
+.h1-white{color:var(--text);}
+.h1-grad{
+  background:var(--grad);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+}
+.hero-sub{
+  max-width:540px;font-size:17px;
+  color:var(--muted);line-height:1.7;
+  margin-bottom:42px;
+  animation:fadeDown .8s .2s ease both;
+}
+.kpi-n{
+  font-family:var(--font-h);font-size:40px;font-weight:700;
+  background:var(--grad);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+  line-height:1;
+}
+.kpi-l{font-size:13px;color:var(--muted);margin-top:5px;}
+
+/* ═══════════════════════════════════════════
+   CARTES PRODUIT — FOND BLANC
+═══════════════════════════════════════════ */
+.pcard{
+  background:#fff;
+  border:1.5px solid var(--border2);
+  border-radius:var(--radius-lg);
+  overflow:hidden;cursor:pointer;
+  transition:all .32s cubic-bezier(.4,0,.2,1);
+  position:relative;
+  display:flex;flex-direction:column;
+  box-shadow:0 2px 16px rgba(124,58,237,.07);
+}
+.pcard:hover{
+  border-color:rgba(124,58,237,.45);
+  transform:translateY(-8px);
+  box-shadow:0 24px 60px rgba(124,58,237,.18),0 0 0 1px rgba(124,58,237,.15);
+}
+.pcard-name{
+  font-family:var(--font-h);font-size:15px;font-weight:700;
+  margin-bottom:6px;line-height:1.3;color:var(--text);
+}
+.pcard-desc{
+  font-size:12.5px;color:var(--muted);line-height:1.6;
+  margin-bottom:14px;min-height:40px;
+}
+
+/* Image produit */
+.pcard-img{
+  width:100%;height:100%;object-fit:cover;
+  position:absolute;inset:0;border-radius:0;
+  display:none;
+}
+.pcard-img.loaded{display:block;}
+
+/* ═══════════════════════════════════════════
+   SECTION AVIS CLIENTS
+═══════════════════════════════════════════ */
+.reviews-section{
+  padding:90px 24px;
+  background:var(--bg2);
+  border-top:1.5px solid var(--border2);
+  border-bottom:1.5px solid var(--border2);
+  position:relative;z-index:1;
+}
+.reviews-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(280px,1fr));
+  gap:20px;
+  max-width:1280px;margin:0 auto;
+}
+.review-card{
+  background:#fff;
+  border:1.5px solid var(--border2);
+  border-radius:var(--radius-lg);
+  padding:26px 22px;
+  transition:all .28s;
+  box-shadow:0 2px 12px rgba(124,58,237,.06);
+  position:relative;overflow:hidden;
+}
+.review-card::before{
+  content:'';
+  position:absolute;top:0;left:0;right:0;height:3px;
+  background:var(--grad);
+}
+.review-card:hover{
+  transform:translateY(-5px);
+  box-shadow:0 16px 40px rgba(124,58,237,.14);
+}
+.review-head{
+  display:flex;align-items:center;gap:13px;margin-bottom:14px;
+}
+.review-avatar{
+  width:50px;height:50px;border-radius:50%;
+  overflow:hidden;flex-shrink:0;
+  border:2.5px solid var(--border2);
+  background:var(--bg3);
+  display:flex;align-items:center;justify-content:center;
+  font-size:22px;
+}
+.review-avatar img{
+  width:100%;height:100%;object-fit:cover;border-radius:50%;
+  display:none;
+}
+.review-avatar img.loaded{display:block;}
+.review-name{
+  font-family:var(--font-h);font-weight:700;font-size:15px;color:var(--text);
+}
+.review-loc{font-size:12px;color:var(--muted);margin-top:2px;}
+.review-stars{
+  display:flex;gap:3px;margin-bottom:12px;
+}
+.star{
+  font-size:16px;color:#fbbf24;
+  animation:starPop .4s ease both;
+}
+@keyframes starPop{from{transform:scale(0)}to{transform:scale(1)}}
+.review-text{
+  font-size:13.5px;color:#4a4060;
+  line-height:1.7;font-style:italic;
+}
+.review-badge{
+  display:inline-block;margin-top:12px;
+  padding:3px 10px;border-radius:100px;
+  font-size:11px;font-weight:600;
+  background:rgba(124,58,237,.08);color:var(--violet);
+  border:1px solid rgba(124,58,237,.15);
+}
+
+
+/* ═══════════════════════════════════════════
+   FOOTER AMÉLIORÉ
+═══════════════════════════════════════════ */
+footer{
+  background:var(--bg2);
+  border-top:1.5px solid var(--border2);
+  padding:28px 24px;
+  position:relative;z-index:1;
+  text-align:center;
+}
+.footer-bot{
+  font-size:13px;color:var(--muted);
+}
+.footer-bot strong{color:var(--violet);}
+
+/* Feat card fond blanc */
+.feat-card{
+  background:#fff;border:1.5px solid var(--border2);
+  border-radius:var(--radius);padding:26px 22px;
+  transition:all .28s;
+  box-shadow:0 2px 12px rgba(124,58,237,.06);
+}
+.feat-card:hover{
+  border-color:rgba(124,58,237,.35);
+  transform:translateY(-4px);
+  box-shadow:0 12px 30px rgba(124,58,237,.12);
+}
+.feat-title{
+  font-family:var(--font-h);font-size:16px;font-weight:700;
+  margin-bottom:8px;color:var(--text);
+}
+.feat-desc{font-size:13px;color:var(--muted);line-height:1.6;}
+
+/* Section services fond légèrement coloré */
+#services{background:#f8f6ff;border-top:1.5px solid var(--border2);border-bottom:1.5px solid var(--border2);}
+
+/* Tags produit fond blanc */
+.ptag{
+  padding:3px 9px;background:var(--bg3);
+  border-radius:6px;font-size:11px;color:var(--muted);
+  border:1px solid var(--border);
+}
+
+/* Section ajouter fond clair */
+.auth-tabs2{
+  display:flex;gap:4px;
+  background:var(--bg3);border-radius:10px;padding:4px;
+  margin-bottom:20px;
+}
+.user-profile-card{
+  background:var(--bg2);border:1.5px solid var(--border2);
+  border-radius:14px;padding:20px;margin-bottom:16px;
+}
+.btn-signout{
+  width:100%;padding:11px;
+  background:rgba(208,20,20,.08);
+  border:1px solid rgba(208,20,20,.2);
+  border-radius:10px;cursor:pointer;
+  font-family:var(--font-h);font-weight:600;font-size:13px;
+  color:var(--red);transition:all .2s;margin-top:12px;
+}
+.btn-signout:hover{background:rgba(208,20,20,.16);}
+.drawer-head{
+  padding:24px 22px 20px;
+  border-bottom:1px solid var(--border2);
+  display:flex;justify-content:space-between;align-items:center;
+}
+.drawer-close{
+  width:34px;height:34px;
+  background:var(--bg3);border:1.5px solid var(--border2);
+  border-radius:8px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  font-size:17px;color:var(--muted);transition:all .2s;
+}
+.drawer-close:hover{color:var(--text);border-color:var(--red);}
+.toast{
+  position:fixed;bottom:26px;right:26px;z-index:9999;
+  padding:13px 20px;background:#fff;
+  border:1.5px solid var(--border2);border-radius:12px;
+  font-size:14px;color:var(--text);
+  box-shadow:0 8px 30px rgba(124,58,237,.15);
+  transform:translateY(100px);opacity:0;
+  transition:all .3s cubic-bezier(.4,0,.2,1);
+  max-width:320px;
+}
+.toast.show{transform:translateY(0);opacity:1;}
+.toast.success{border-color:rgba(52,211,153,.4);color:#059669;}
+.toast.error{border-color:rgba(208,20,20,.35);color:var(--red);}
+.toast.info{border-color:rgba(124,58,237,.35);color:var(--violet);}
+/* ═══════════════════════════════════════════
+   FORMULAIRE COMMENTAIRE
+═══════════════════════════════════════════ */
+.comment-form-wrap{
+  max-width:720px;margin:56px auto 0;
+  background:#fff;
+  border:1.5px solid var(--border2);
+  border-radius:var(--radius-lg);
+  padding:36px 32px;
+  box-shadow:0 4px 24px rgba(124,58,237,.09);
+}
+.comment-form-title{
+  font-family:var(--font-h);font-size:22px;font-weight:700;
+  color:var(--text);margin-bottom:6px;
+}
+.comment-form-sub{font-size:14px;color:var(--muted);margin-bottom:28px;}
+.comment-form{display:flex;flex-direction:column;gap:18px;}
+.cf-row{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+.cf-group{display:flex;flex-direction:column;gap:7px;}
+.cf-label{
+  font-size:11px;font-weight:600;
+  text-transform:uppercase;letter-spacing:.9px;
+  color:var(--muted);
+}
+.cf-input{
+  padding:12px 15px;
+  background:var(--bg2);
+  border:1.5px solid var(--border2);
+  border-radius:10px;
+  color:var(--text);
+  font-family:var(--font-b);font-size:14px;
+  outline:none;transition:border-color .2s;
+  width:100%;
+}
+.cf-input:focus{border-color:var(--violet);}
+.cf-input::placeholder{color:var(--muted);}
+.cf-textarea{
+  resize:vertical;min-height:110px;
+}
+.cf-stars{
+  display:flex;gap:8px;
+}
+.cf-star{
+  font-size:30px;color:#e0d8f8;
+  cursor:pointer;transition:all .18s;
+  line-height:1;
+}
+.cf-star.active,.cf-star:hover{color:#fbbf24;transform:scale(1.2);}
+.cf-submit{
+  padding:14px 28px;
+  background:var(--grad);
+  color:#fff;border:none;border-radius:11px;
+  font-family:var(--font-h);font-weight:700;font-size:15px;
+  cursor:pointer;transition:all .22s;
+  align-self:flex-start;
+}
+.cf-submit:hover{opacity:.88;transform:translateY(-2px);}
+.cf-submit:disabled{opacity:.5;cursor:not-allowed;}
+.cf-msg{
+  padding:11px 14px;border-radius:9px;font-size:13px;display:none;
+}
+.cf-msg.success{background:rgba(52,211,153,.1);border:1px solid rgba(52,211,153,.3);color:#059669;display:block;}
+.cf-msg.error{background:rgba(208,20,20,.1);border:1px solid rgba(208,20,20,.25);color:var(--red);display:block;}
+
+@media(max-width:600px){
+  .cf-row{grid-template-columns:1fr;}
+  .comment-form-wrap{padding:24px 18px;}
+}
+
+/* ═══════════════════════════════════════════
+   SÉLECTEUR ABONNEMENT VPN PREMIUM
+═══════════════════════════════════════════ */
+.vpn-opt-btn{
+  padding:6px 14px;border-radius:100px;
+  border:1.5px solid var(--border2);
+  background:transparent;color:var(--muted);
+  font-family:var(--font-b);font-size:12px;font-weight:600;
+  cursor:pointer;transition:all .2s;
+}
+.vpn-opt-btn:hover{border-color:var(--violet);color:var(--violet);}
+.vpn-opt-btn.active{
+  background:var(--grad);border-color:transparent;
+  color:#fff;
+}
+
+/* ═══════════════════════════════════════════
+   CARROUSEL AVIS HORIZONTAL
+═══════════════════════════════════════════ */
+.reviews-carousel-wrap{
+  overflow:hidden;
+  position:relative;
+  width:100%;
+  margin:0 auto 0;
+  mask-image:linear-gradient(to right,transparent 0%,black 8%,black 92%,transparent 100%);
+  -webkit-mask-image:linear-gradient(to right,transparent 0%,black 8%,black 92%,transparent 100%);
+}
+.reviews-track{
+  display:flex;
+  gap:20px;
+  width:max-content;
+  animation:scrollTrack 38s linear infinite;
+}
+.reviews-track:hover{animation-play-state:paused;}
+@keyframes scrollTrack{
+  0%{transform:translateX(0);}
+  100%{transform:translateX(-50%);}
+}
+.review-card-carousel{
+  background:#fff;
+  border:1.5px solid var(--border2);
+  border-radius:var(--radius-lg);
+  padding:24px 22px;
+  width:320px;flex-shrink:0;
+  box-shadow:0 2px 12px rgba(124,58,237,.06);
+  position:relative;overflow:hidden;
+}
+.review-card-carousel::before{
+  content:'';
+  position:absolute;top:0;left:0;right:0;height:3px;
+  background:var(--grad);
+}
+.review-date{font-size:11px;color:var(--muted);margin-top:8px;}
+
+/* ═══════════════════════════════════════════
+   CONDITIONS D'UTILISATION
+═══════════════════════════════════════════ */
+.terms-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(280px,1fr));
+  gap:20px;
+  max-width:1280px;margin:0 auto;
+}
+.term-item{
+  background:#fff;
+  border:1.5px solid var(--border2);
+  border-radius:var(--radius);
+  padding:26px 22px;
+  transition:all .25s;
+  box-shadow:0 2px 10px rgba(124,58,237,.06);
+  position:relative;overflow:hidden;
+}
+.term-item::before{
+  content:'';
+  position:absolute;top:0;left:0;right:0;height:3px;
+  background:var(--grad);
+}
+.term-item:hover{
+  transform:translateY(-4px);
+  box-shadow:0 14px 35px rgba(124,58,237,.13);
+  border-color:rgba(124,58,237,.3);
+}
+.term-num{
+  font-family:var(--font-h);font-size:36px;font-weight:800;
+  background:var(--grad);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  background-clip:text;
+  line-height:1;margin-bottom:10px;opacity:.25;
+}
+.term-title{
+  font-family:var(--font-h);font-size:16px;font-weight:700;
+  color:var(--text);margin-bottom:8px;
+}
+.term-desc{font-size:13px;color:var(--muted);line-height:1.65;}
+.reveal{opacity:0;transform:translateY(30px);transition:opacity .65s ease,transform .65s ease;}
+.reveal.visible{opacity:1;transform:translateY(0);}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════
+     CANVAS PARTICULES
+════════════════════════════════ -->
+<canvas id="particles-canvas"></canvas>
+
+<!-- ═══════════════════════════════
+     HEADER
+════════════════════════════════ -->
+<header>
+  <!-- Logo + Nom -->
+  <a href="#" class="logo-wrap">
+    <div class="logo-img-box">
+      <img id="logo-img" src="logo.png"
+           onload="this.classList.add('loaded')"
+           onerror="this.style.display='none'"
+           alt="Logo Mr RHAFF SERVICE"/>
+      RS
+    </div>
+    <div class="logo-name-wrap">
+      <span class="logo-name-main">Mr RHAFF</span>
+      <span class="logo-name-sub">SERVICE</span>
+    </div>
+  </a>
+
+  <!-- Recherche centre -->
+  <div class="search-wrap">
+    <span class="search-icon">🔍</span>
+    <input type="text" class="search-input" id="searchInput"
+           placeholder="Rechercher un service..."
+           oninput="handleSearch()"/>
+  </div>
+
+  <!-- Droite : hamburger uniquement -->
+  <div class="header-right">
+    <div class="hamburger" id="hamburger" onclick="toggleDrawer()">
+      <span></span><span></span><span></span>
+    </div>
+  </div>
+</header>
+
+<!-- ═══════════════════════════════
+     DRAWER (MENU LATÉRAL)
+════════════════════════════════ -->
+<div class="drawer-overlay" id="drawerOverlay" onclick="closeDrawer()"></div>
+<div class="drawer" id="drawer">
+  <div class="drawer-head">
+    <div class="drawer-title">Mr RHAFF SERVICE</div>
+    <div class="drawer-close" onclick="closeDrawer()">✕</div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="drawer-tabs">
+    <div class="dtab active" id="tab-cart" onclick="switchDrawerTab('cart')">Panier</div>
+    <div class="dtab" id="tab-auth" onclick="switchDrawerTab('auth')">Mon compte</div>
+  </div>
+
+  <div class="drawer-body">
+    <!-- ── PANIER ── -->
+    <div id="drawer-cart">
+      <div id="cartItems">
+        <div class="cart-empty">
+          <div class="cart-empty-icon">🛒</div>
+          <div>Votre panier est vide</div>
+          <div style="font-size:12px;margin-top:6px;color:#5a5080">
+            Cliquez sur un produit pour l'ajouter
+          </div>
+        </div>
+      </div>
+      <div id="cartFooter" style="display:none">
+        <div class="cart-total">
+          <span class="cart-total-label">Total</span>
+          <span class="cart-total-price" id="cartTotal">0 XOF</span>
+        </div>
+        <a id="btnOrder" href="#" target="_blank" class="btn-order">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/>
+          </svg>
+          Commander sur WhatsApp
+        </a>
+      </div>
+    </div>
+
+    <!-- ── COMPTE ── -->
+    <div id="drawer-auth" style="display:none">
+      <!-- Connecté -->
+      <div id="auth-loggedin" style="display:none">
+        <div class="user-profile-card">
+          <div class="user-av" id="userAvatar">U</div>
+          <div class="user-name-d" id="userName">—</div>
+          <div class="user-email-d" id="userEmail">—</div>
+          <button class="btn-signout" onclick="signOut()">🚪 Se déconnecter</button>
+        </div>
+        <a href="https://chat.whatsapp.com/KRq0cLgAsLZ2voIHRq4A3F"
+           target="_blank" class="btn-order" style="text-decoration:none;margin-top:0">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
+          Rejoindre la communauté
+        </a>
+      </div>
+
+      <!-- Non connecté -->
+      <div id="auth-loggedout">
+        <div class="auth-tabs2">
+          <div class="atab active" id="atab-login" onclick="switchAuthTab('login')">Connexion</div>
+          <div class="atab" id="atab-register" onclick="switchAuthTab('register')">Inscription</div>
+        </div>
+
+        <!-- Formulaire connexion -->
+        <div id="form-login">
+          <div class="auth-msg" id="login-msg"></div>
+          <div class="form-group">
+            <label class="form-label">Email</label>
+            <input type="email" class="form-input" id="loginEmail" placeholder="votre@email.com"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Mot de passe</label>
+            <input type="password" class="form-input" id="loginPass" placeholder="••••••••"
+                   onkeydown="if(event.key==='Enter')doLogin()"/>
+          </div>
+          <!-- Toggle rester connecté -->
+          <div style="display:flex;align-items:center;gap:9px;margin:4px 0 14px">
+            <div id="stayToggleWrap" onclick="toggleStayLogged()" style="width:42px;height:24px;border-radius:100px;background:var(--border2);border:1.5px solid var(--border2);position:relative;cursor:pointer;transition:background .2s;flex-shrink:0;">
+              <div id="stayToggleThumb" style="width:18px;height:18px;border-radius:50%;background:#fff;position:absolute;top:2px;left:2px;transition:transform .2s;box-shadow:0 1px 4px rgba(0,0,0,.18);"></div>
+            </div>
+            <span style="font-size:12px;color:var(--muted);font-weight:500;cursor:pointer" onclick="toggleStayLogged()">Rester connecté 30 jours</span>
+          </div>
+          <button class="btn-submit" id="btnLogin" onclick="doLogin()">Se connecter</button>
+          <div class="or-divider">ou</div>
+          <div class="social-btns">
+            <button class="btn-social" onclick="doGoogle()">
+              <svg width="17" height="17" viewBox="0 0 24 24"><path fill="#EA4335" d="M5.266 9.765A7.077 7.077 0 0 1 12 4.909c1.69 0 3.218.6 4.418 1.582L19.91 3C17.782 1.145 15.055 0 12 0 7.27 0 3.198 2.698 1.24 6.65l4.026 3.115Z"/><path fill="#34A853" d="M16.04 18.013C14.951 18.716 13.566 19.09 12 19.09c-3.134 0-5.786-2.014-6.728-4.822l-4.04 3.067C3.193 21.294 7.265 24 12 24c2.933 0 5.735-.957 7.834-2.999l-3.793-2.988Z"/><path fill="#4A90E2" d="M19.834 20.001C22.03 17.952 23.455 14.904 23.455 12c0-.71-.091-1.473-.273-2.182H12v4.636h6.436a5.55 5.55 0 0 1-2.393 3.559l3.791 2.988Z"/><path fill="#FBBC05" d="M5.272 14.268A7.17 7.17 0 0 1 4.909 12c0-.782.125-1.533.363-2.235L1.246 6.65A11.86 11.86 0 0 0 0 12c0 1.92.447 3.73 1.237 5.335l4.035-3.067Z"/></svg>
+              Continuer avec Google
+            </button>
+            <button class="btn-social" onclick="doFacebook()">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="#1877F2"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
+              Continuer avec Facebook
+            </button>
+          </div>
+        </div>
+
+        <!-- Formulaire inscription -->
+        <div id="form-register" style="display:none">
+          <div class="auth-msg" id="register-msg"></div>
+          <div class="form-group">
+            <label class="form-label">Prénom & Nom</label>
+            <input type="text" class="form-input" id="regName" placeholder="Ex: Kofi Asante"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Email</label>
+            <input type="email" class="form-input" id="regEmail" placeholder="votre@email.com"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Mot de passe</label>
+            <input type="password" class="form-input" id="regPass" placeholder="8 caractères min."
+                   onkeydown="if(event.key==='Enter')doRegister()"/>
+          </div>
+          <button class="btn-submit" id="btnRegister" onclick="doRegister()">Créer mon compte</button>
+          <div class="or-divider">ou</div>
+          <div class="social-btns">
+            <button class="btn-social" onclick="doGoogle()">
+              <svg width="17" height="17" viewBox="0 0 24 24"><path fill="#EA4335" d="M5.266 9.765A7.077 7.077 0 0 1 12 4.909c1.69 0 3.218.6 4.418 1.582L19.91 3C17.782 1.145 15.055 0 12 0 7.27 0 3.198 2.698 1.24 6.65l4.026 3.115Z"/><path fill="#34A853" d="M16.04 18.013C14.951 18.716 13.566 19.09 12 19.09c-3.134 0-5.786-2.014-6.728-4.822l-4.04 3.067C3.193 21.294 7.265 24 12 24c2.933 0 5.735-.957 7.834-2.999l-3.793-2.988Z"/><path fill="#4A90E2" d="M19.834 20.001C22.03 17.952 23.455 14.904 23.455 12c0-.71-.091-1.473-.273-2.182H12v4.636h6.436a5.55 5.55 0 0 1-2.393 3.559l3.791 2.988Z"/><path fill="#FBBC05" d="M5.272 14.268A7.17 7.17 0 0 1 4.909 12c0-.782.125-1.533.363-2.235L1.246 6.65A11.86 11.86 0 0 0 0 12c0 1.92.447 3.73 1.237 5.335l4.035-3.067Z"/></svg>
+              Google
+            </button>
+            <button class="btn-social" onclick="doFacebook()">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="#1877F2"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
+              Facebook
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════
+     HERO
+════════════════════════════════ -->
+<section class="hero" id="accueil">
+  <div class="hero-badge">✦ Boutique Digitale Premium #1</div>
+  <h1>
+    <span class="h1-white">Services digitaux<br></span>
+    <span class="h1-grad">au meilleur prix</span>
+  </h1>
+  <p class="hero-sub">
+    Comptes premium, VPN, formations, streaming et bien plus.
+    Livraison rapide, support 24h/24, prix imbattables en Afrique.
+  </p>
+  <div class="hero-ctas">
+    <a href="#services" class="btn-primary">Voir les services</a>
+    <a href="https://wa.me/message/XUBALKJE5J2CB1" target="_blank" class="btn-ghost">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
+      WhatsApp
+    </a>
+  </div>
+  <div class="hero-kpis">
+    <div class="kpi"><div class="kpi-n" id="kpi-clients" data-target="500" data-suffix="+">0</div><div class="kpi-l">Clients satisfaits</div></div>
+    <div class="kpi"><div class="kpi-n" id="kpi-services" data-target="15" data-suffix="+">0</div><div class="kpi-l">Services premium</div></div>
+    <div class="kpi"><div class="kpi-n" id="kpi-livraison" data-target="24" data-suffix="h">0</div><div class="kpi-l">Livraison max</div></div>
+    <div class="kpi"><div class="kpi-n" id="kpi-support" data-target="24" data-suffix="/7">0</div><div class="kpi-l">Support actif</div></div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════
+     SERVICES
+════════════════════════════════ -->
+<section id="services" style="background:var(--bg2);border-top:1px solid var(--border);border-bottom:1px solid var(--border);">
+  <div class="container">
+    <div class="section-header reveal">
+      <div class="section-tag">Catalogue</div>
+      <h2 class="section-title">Nos Services <span class="h1-grad">Premium</span></h2>
+      <p class="section-sub">Cliquez sur un service pour l'ajouter à votre panier. Commander en quelques secondes.</p>
+    </div>
+    <div class="filters reveal">
+      <button class="filt active" onclick="setFilter('all',this)">Tous</button>
+      <button class="filt" onclick="setFilter('comptes',this)">Comptes</button>
+      <button class="filt" onclick="setFilter('vpn',this)">VPN</button>
+      <button class="filt" onclick="setFilter('ia',this)">IA &amp; Outils</button>
+      <button class="filt" onclick="setFilter('formation',this)">Formations</button>
+      <button class="filt" onclick="setFilter('streaming',this)">Streaming</button>
+      <button class="filt" onclick="setFilter('social',this)">Social</button>
+    </div>
+    <div class="products-grid" id="productsGrid"></div>
+  </div>
+</section>
+
+
+<!-- ═══════════════════════════════
+     COMMUNAUTÉ
+════════════════════════════════ -->
+<section class="comm-section" id="communaute">
+  <div class="comm-card reveal">
+    <div class="comm-icon">💬</div>
+    <h2 class="comm-title">Rejoignez notre<br>Communauté WhatsApp</h2>
+    <p class="comm-desc">
+      Offres exclusives, nouveaux services, promotions flash.
+      Plus de 500 membres vous attendent !
+    </p>
+    <a href="https://chat.whatsapp.com/KRq0cLgAsLZ2voIHRq4A3F"
+       target="_blank" class="btn-comm">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
+      Rejoindre la communauté — Gratuit !
+    </a>
+    <p style="margin-top:16px;font-size:12px;color:var(--muted)">🔔 Activez les notifications pour ne rien manquer</p>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════
+     AVIS CLIENTS AFRICAINS — CARROUSEL
+════════════════════════════════ -->
+<section class="reviews-section" id="avis">
+  <div class="container">
+    <div class="section-header reveal">
+      <div class="section-tag">Témoignages</div>
+      <h2 class="section-title">Ce que disent nos <span class="h1-grad">clients</span></h2>
+      <p class="section-sub">Des centaines de clients satisfaits en Afrique de l'Ouest et au-delà.</p>
+    </div>
+  </div>
+
+  <!-- CARROUSEL HORIZONTAL INFINI -->
+  <div class="reviews-carousel-wrap">
+    <div class="reviews-track" id="reviewsTrack">
+      <!-- Les cartes sont injectées par JS (doubles pour boucle infinie) -->
+    </div>
+  </div>
+
+  <div class="container">
+    <!-- ── Formulaire laisser un avis ── -->
+    <div class="comment-form-wrap reveal">
+      <div class="comment-form-title">Laissez votre avis</div>
+      <div class="comment-form-sub">Partagez votre expérience avec Mr RHAFF SERVICE</div>
+      <form class="comment-form" onsubmit="submitReview(event)">
+        <div class="cf-row">
+          <div class="cf-group">
+            <label class="cf-label">Prénom &amp; Pays</label>
+            <input type="text" class="cf-input" id="rv-name" placeholder="Ex: Kofi — Côte d'Ivoire" required/>
+          </div>
+          <div class="cf-group">
+            <label class="cf-label">Service acheté</label>
+            <select class="cf-input" id="rv-service">
+              <option value="">Choisir un service...</option>
+              <option>VPN PREMIUM</option>
+              <option>VPS VIERGE</option>
+              <option>IA TOOLS PRO</option>
+              <option>FACEBOOK CRACKER</option>
+              <option>DARK GPT</option>
+              <option>FORMATION BOT TELEGRAM</option>
+              <option>MODIFICATEUR D'APPLICATIONS</option>
+              <option>FORMATION BOOSTAGE SOCIAL</option>
+              <option>PAYPAL PROFESSIONNEL</option>
+              <option>TIKTOK MONÉTISABLE</option>
+              <option>BOT WHATSAPP</option>
+              <option>NUMÉRO ÉTRANGER</option>
+              <option>FORMATION CYBERSÉCURITÉ</option>
+              <option>BOOSTAGE RÉSEAUX SOCIAUX</option>
+              <option>NETFLIX PREMIUM</option>
+              <option>CHATGPT PRO</option>
+              <option>FORMATION VPN/VPS</option>
+              <option>IPTV ILLIMITÉ</option>
+              <option>FORMATION SITE WEB</option>
+              <option>TELEGRAM PREMIUM</option>
+              <option>BLOQUEUR DE PUBLICITÉS</option>
+              <option>V2RAY / TROJAN VPN</option>
+              <option>COMPTE VPN REVENDEUR</option>
+            </select>
+          </div>
+        </div>
+        <div class="cf-group">
+          <label class="cf-label">Votre note</label>
+          <div class="cf-stars" id="cfStars">
+            <span class="cf-star" data-v="1" onclick="setRating(1)">★</span>
+            <span class="cf-star" data-v="2" onclick="setRating(2)">★</span>
+            <span class="cf-star" data-v="3" onclick="setRating(3)">★</span>
+            <span class="cf-star" data-v="4" onclick="setRating(4)">★</span>
+            <span class="cf-star" data-v="5" onclick="setRating(5)">★</span>
+          </div>
+        </div>
+        <div class="cf-group">
+          <label class="cf-label">Votre commentaire</label>
+          <textarea class="cf-input cf-textarea" id="rv-comment"
+                    placeholder="Décrivez votre expérience avec Mr RHAFF SERVICE..." required></textarea>
+        </div>
+        <button type="submit" class="cf-submit">Publier mon avis</button>
+        <div class="cf-msg" id="cfMsg"></div>
+      </form>
+    </div>
+  </div>
+
+</section>
+
+<!-- ═══════════════════════════════
+     CONDITIONS D'UTILISATION
+════════════════════════════════ -->
+<section class="cgu-section" id="cgu">
+  <div class="container">
+    <div class="section-header reveal">
+      <div class="section-tag">Légal</div>
+      <h2 class="section-title">Conditions <span class="h1-grad">d'utilisation</span></h2>
+      <p class="section-sub">Transparence totale. Votre confiance est notre priorité absolue.</p>
+    </div>
+    <div class="cgu-grid">
+      <div class="cgu-card reveal">
+        <div class="cgu-icon">📦</div>
+        <div class="cgu-title">Livraison &amp; Services</div>
+        <div class="cgu-desc">Tous les services sont livrés numériquement sous 24h max après paiement confirmé. En cas de retard, notre support WhatsApp intervient immédiatement.</div>
+      </div>
+      <div class="cgu-card reveal">
+        <div class="cgu-icon">💳</div>
+        <div class="cgu-title">Paiement &amp; Prix</div>
+        <div class="cgu-desc">Les prix sont en XOF (Francs CFA). Le paiement s'effectue via WhatsApp avant livraison. Les prix peuvent évoluer sans préavis. Aucun crédit accordé.</div>
+      </div>
+      <div class="cgu-card reveal">
+        <div class="cgu-icon">🔒</div>
+        <div class="cgu-title">Confidentialité</div>
+        <div class="cgu-desc">Vos données personnelles sont strictement confidentielles. Elles ne sont jamais partagées avec des tiers. Nous respectons votre vie privée et la législation en vigueur.</div>
+      </div>
+    </div>
+  </div>
+</section>
+<footer>
+  <div class="footer-bot">
+    <span>© 2026 <strong>Mr RHAFF SERVICE, Inc.</strong></span>
+  </div>
+</footer>
+
+<!-- Panier flottant -->
+<div class="cart-float" onclick="openDrawer('cart')" title="Voir le panier">
+  🛒
+  <div class="cart-float-badge" id="cartFloatBadge">0</div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- ═══════════════════════════════════════════
+     JAVASCRIPT
+════════════════════════════════════════════ -->
+<script>
+/* ─────────────────────────────────────────
+   ⚙️ SUPABASE CONFIG
+   → Remplacez par vos vraies clés Supabase
+   → Dashboard → Settings → API
+─────────────────────────────────────────── */
+const SB_URL = 'https://pqbmjuyphmevgwzzvdbj.supabase.co';
+const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBxYm1qdXlwaG1ldmd3enp2ZGJqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc2NjQ1MTcsImV4cCI6MjA5MzI0MDUxN30.Fl9qRclu2GCgQoZ9TIYvwMxnj4bXFWBQMAbZ5SM_vVM';
+const WA_NUMBER = 'https://wa.me/message/XUBALKJE5J2CB1';
+
+let sb = null;
+let currentUser = null;
+
+/* ─────────────────────────────────────────
+   DONNÉES PRODUITS (tous les 15 du bot)
+─────────────────────────────────────────── */
+const PRODUCTS = [
+  /* ── VPN SERVICE PREMIUM (avec sélecteur d'abonnement) ── */
+  {
+    id:'vpn-premium', emoji:'🛡️', name:'VPN PREMIUM',
+    price:700, cat:'vpn', badge:'vpn',
+    short:'Connexion premium illimitée Orange, Moov-Africa, MTN.',
+    desc:'Service VPN Premium haute performance via Orange, Moov-Africa, MTN sur les pays 🇧🇫 🇹🇬 🇳🇪 🇨🇲 🇨🇩. Compatible Dark Tunnel, NPV Tunnel, HTTP Custom, SSH Custom, Netmod.',
+    grad:'linear-gradient(135deg,#d01414,#7c3aed)',
+    tags:['Premium haute vitesse','🇧🇫 🇹🇬 🇳🇪 🇨🇲 🇨🇩','Dark Tunnel • NPV'],
+    vpnOptions:[
+      {label:'1 Semaine', price:700,  wa:'Bonjour, je veux commander VPN PREMIUM 1 Semaine à 700 XOF'},
+      {label:'2 Semaines',price:1200, wa:'Bonjour, je veux commander VPN PREMIUM 2 Semaines à 1200 XOF'},
+      {label:'1 Mois',    price:2500, wa:'Bonjour, je veux commander VPN PREMIUM 1 Mois à 2500 XOF'}
+    ],
+    wa:'Bonjour, je veux commander VPN PREMIUM'
+  },
+  /* ── NOUVEAUX SERVICES ── */
+  {
+    id:'facebook-cracker', emoji:'📘', name:'FACEBOOK CRACKER',
+    price:2000, cat:'ia', badge:'new',
+    short:'Voir les photos et vidéos Facebook gratuitement avec Orange.',
+    desc:'Application Facebook Cracker à 2000 FCFA. Accédez aux photos et vidéos Facebook gratuitement via le réseau Orange. Simple, rapide et efficace.',
+    grad:'linear-gradient(135deg,#1877f2,#0d5abf)',
+    tags:['Réseau Orange','Photos & Vidéos','Accès gratuit'],
+    wa:'Bonjour, je veux commander FACEBOOK CRACKER à 2000 XOF'
+  },
+  {
+    id:'dark-gpt', emoji:'🤖', name:'DARK GPT',
+    price:5000, cat:'ia', badge:'new',
+    short:'IA sans restriction — posez n\'importe quelle question.',
+    desc:'Dark GPT à 5000 FCFA. Une intelligence artificielle sans limites qui répond à n\'importe quelle question sans restriction. Idéal pour les professionnels cherchant des réponses sans filtre.',
+    grad:'linear-gradient(135deg,#111827,#374151)',
+    tags:['Sans restriction','Réponses illimitées','IA avancée'],
+    wa:'Bonjour, je veux commander DARK GPT à 5000 XOF'
+  },
+  {
+    id:'bot-telegram', emoji:'✈️', name:'FORMATION BOT TELEGRAM',
+    price:8000, cat:'formation', badge:'form',
+    short:'Formation complète création et développement de bot Telegram.',
+    desc:'Formation et création de bot Telegram à 8000 FCFA. Apprenez à créer des bots Telegram puissants de A à Z. Automatisez vos canaux, créez des boutiques, gérez votre communauté.',
+    grad:'linear-gradient(135deg,#0088cc,#006ba8)',
+    tags:['Formation complète','Bot professionnel','Automatisation'],
+    wa:'Bonjour, je veux commander FORMATION BOT TELEGRAM à 8000 XOF'
+  },
+  {
+    id:'modif-apps', emoji:'⚙️', name:'MODIFICATEUR D\'APPLICATIONS',
+    price:4000, cat:'ia', badge:'new',
+    short:'Outil de modification d\'applications mobiles.',
+    desc:'Outil Modificateur d\'Applications à 4000 FCFA. Modifiez et personnalisez vos applications mobiles selon vos besoins. Débloquez des fonctionnalités premium, personnalisez l\'interface et bien plus.',
+    grad:'linear-gradient(135deg,#059669,#047857)',
+    tags:['Apps modifiées','Fonctions premium','Android & iOS'],
+    wa:'Bonjour, je veux commander MODIFICATEUR D\'APPLICATIONS à 4000 XOF'
+  },
+  {
+    id:'boost-social-form', emoji:'📊', name:'FORMATION BOOSTAGE SOCIAL',
+    price:19000, cat:'formation', badge:'form',
+    short:'Formation complète stratégie de boostage sur les réseaux sociaux.',
+    desc:'Formation Boostage Social à 19000 FCFA. Maîtrisez toutes les stratégies de croissance sur Instagram, Facebook, TikTok et YouTube. Techniques avancées d\'acquisition d\'audience et de monétisation.',
+    grad:'linear-gradient(135deg,#f59e0b,#d97706)',
+    tags:['Instagram • TikTok • FB','Stratégies avancées','Monétisation'],
+    wa:'Bonjour, je veux commander FORMATION BOOSTAGE SOCIAL à 19000 XOF'
+  },
+  {
+    id:'paypal', emoji:'💼', name:'PAYPAL PROFESSIONNEL',
+    price:3500, cat:'comptes', badge:'hot',
+    short:'Compte PayPal vérifié, limites élevées, accepté mondialement.',
+    desc:'Compte PayPal professionnel entièrement vérifié avec des limites élevées. Accepté dans 200+ pays pour vos transactions en ligne, e-commerce et paiements internationaux.',
+    grad:'linear-gradient(135deg,#003087,#009cde)',
+    tags:['✅ Vérifié','🌍 Mondial','⚡ Rapide'],
+    wa:'Bonjour, je veux commander PAYPAL PROFESSIONNEL (3500 XOF)'
+  },
+  {
+    id:'tiktok', emoji:'🎵', name:'TIKTOK MONÉTISABLE',
+    price:2500, cat:'social', badge:'hot',
+    short:'Compte TikTok prêt pour la monétisation, Creator Fund activé.',
+    desc:'Compte TikTok prêt pour la monétisation via le Creator Fund. Followers actifs, engagement naturel, idéal pour lancer votre carrière créative sur TikTok.',
+    grad:'linear-gradient(135deg,#010101,#69c9d0)',
+    tags:['🎬 Creator Fund','👥 Followers actifs'],
+    wa:'Bonjour, je veux commander TIKTOK MONETISABLE (2500 XOF)'
+  },
+  {
+    id:'whatsapp-bot', emoji:'🤖', name:'BOT WHATSAPP',
+    price:1500, cat:'ia', badge:'new',
+    short:'Bot WhatsApp + Formation complète. Automatisez vos messages.',
+    desc:'Bot WhatsApp professionnel avec formation complète incluse. Automatisez vos messages, configurez des réponses automatiques et faites des envois en masse. Idéal pour entrepreneurs et PME.',
+    grad:'linear-gradient(135deg,#25d366,#128c7e)',
+    tags:['🤖 Automatisation','📖 Formation incluse'],
+    wa:'Bonjour, je veux commander BOT WHATSAPP (1500 XOF)'
+  },
+  {
+    id:'numero', emoji:'📞', name:'NUMÉRO ÉTRANGER',
+    price:4000, cat:'comptes', badge:null,
+    short:'Numéro étranger 100% anonyme pour communications confidentielles.',
+    desc:'Numéro de téléphone étranger 100% anonyme pour vos communications confidentielles. Compatible WhatsApp, Telegram, Snapchat. Idéal pour créer des comptes ou préserver votre vie privée.',
+    grad:'linear-gradient(135deg,#434343,#000)',
+    tags:['🔒 Anonyme','📱 Multi-apps','⚡ Livraison immédiate'],
+    wa:'Bonjour, je veux commander NUMERO ETRANGER (4000 XOF)'
+  },
+  {
+    id:'cybersec', emoji:'🔐', name:'FORMATION CYBERSÉCURITÉ',
+    price:3500, cat:'formation', badge:'form',
+    short:'Formation en cybersécurité éthique. Techniques avancées.',
+    desc:'Formation complète en cybersécurité éthique. Apprenez les techniques des hackers pour mieux protéger vos systèmes. Du niveau débutant à expert, avec outils professionnels.',
+    grad:'linear-gradient(135deg,#0f0c29,#302b63)',
+    tags:['📚 Formation complète','🛡️ Éthique','🎓 Certificat'],
+    wa:'Bonjour, je veux commander FORMATION CYBERSECURITE (3500 XOF)'
+  },
+  {
+    id:'boost', emoji:'📈', name:'BOOSTAGE RÉSEAUX SOCIAUX',
+    price:2000, cat:'social', badge:null,
+    short:'Abonnés garantis sur vos réseaux sociaux.',
+    desc:'Boostez votre présence sur Instagram, Facebook, TikTok et YouTube avec des abonnés réels et garantis. Livraison progressive et naturelle, aucun risque de bannissement.',
+    grad:'linear-gradient(135deg,#f7971e,#ffd200)',
+    tags:['📱 Multi-plateformes','✅ Garantis'],
+    wa:'Bonjour, je veux commander BOOSTAGE RESEAUX SOCIAUX (2000 XOF)'
+  },
+  {
+    id:'netflix', emoji:'🎬', name:'NETFLIX PREMIUM',
+    price:2000, cat:'streaming', badge:'hot',
+    short:'Abonnement Netflix Premium illimité, qualité 4K.',
+    desc:'Accès Netflix Premium illimité en qualité 4K Ultra HD. Profitez de toutes les séries, films et documentaires sur plusieurs écrans simultanément. Téléchargements hors-ligne inclus.',
+    grad:'linear-gradient(135deg,#e50914,#831010)',
+    tags:['🎬 4K Ultra HD','📺 Multi-écrans'],
+    wa:'Bonjour, je veux commander NETFLIX PREMIUM (2000 XOF)'
+  },
+  {
+    id:'chatgpt', emoji:'🧠', name:'CHATGPT PRO',
+    price:2000, cat:'ia', badge:'new',
+    short:'Accès ChatGPT Pro illimité. GPT-4, plugins, DALL-E.',
+    desc:'Accès ChatGPT Pro entièrement illimité avec GPT-4, tous les plugins avancés et DALL-E 3 pour la génération d\'images. L\'IA la plus puissante au monde à votre service.',
+    grad:'linear-gradient(135deg,#10a37f,#065f46)',
+    tags:['🤖 GPT-4 illimité','🎨 DALL-E 3','🌐 Navigation web'],
+    wa:'Bonjour, je veux commander CHATGPT PRO (2000 XOF)'
+  },
+  {
+    id:'vpn-formation', emoji:'🌐', name:'FORMATION VPN/VPS',
+    price:20000, cat:'formation', badge:'form',
+    short:'Formation complète VPN/VPS et infrastructure réseau sécurisée.',
+    desc:'Formation complète VPN/VPS et infrastructure réseau sécurisée. Apprenez à configurer vos propres serveurs, créer des tunnels VPN et déployer des applications web sécurisées.',
+    grad:'linear-gradient(135deg,#1a1a2e,#16213e)',
+    tags:['📚 A-Z complet','🖥️ VPS inclus','♾️ Accès à vie'],
+    wa:'Bonjour, je veux commander FORMATION VPN/VPS (20000 XOF)'
+  },
+  {
+    id:'iptv', emoji:'📺', name:'IPTV ILLIMITÉ',
+    price:2000, cat:'streaming', badge:null,
+    short:'Des milliers de chaînes du monde entier en HD/4K.',
+    desc:'Accédez à plus de 5000 chaînes télévisées du monde entier en HD et 4K. Films, séries, sport en direct, chaînes africaines et internationales. Compatible Smart TV, mobile et PC.',
+    grad:'linear-gradient(135deg,#4facfe,#00f2fe)',
+    tags:['📡 +5000 chaînes','⚽ Sport LIVE','📱 Multi-appareils'],
+    wa:'Bonjour, je veux commander IPTV ILLIMITE (2000 XOF)'
+  },
+  {
+    id:'formation-web', emoji:'💻', name:'FORMATION SITE WEB',
+    price:15000, cat:'formation', badge:'form',
+    short:'HTML, CSS, WordPress, e-commerce — formation complète.',
+    desc:'Formation complète création de site web. Du HTML/CSS aux sites WordPress professionnels avec boutique e-commerce WooCommerce, SEO et référencement naturel inclus.',
+    grad:'linear-gradient(135deg,#667eea,#764ba2)',
+    tags:['💻 HTML/CSS/JS','🛒 E-commerce','🔍 SEO inclus'],
+    wa:'Bonjour, je veux commander FORMATION SITE WEB (15000 XOF)'
+  },
+  {
+    id:'telegram', emoji:'✈️', name:'TELEGRAM PREMIUM',
+    price:3500, cat:'comptes', badge:null,
+    short:'Telegram Premium : fichiers 4GB, stories exclusives, sans pubs.',
+    desc:'Telegram Premium avec toutes les fonctionnalités exclusives. Envoi de fichiers jusqu\'à 4GB, stories et emoji premium, sans publicités et vitesse de téléchargement boostée.',
+    grad:'linear-gradient(135deg,#0088cc,#004e8f)',
+    tags:['📁 Fichiers 4GB','🚫 Sans pubs','✨ Premium exclusif'],
+    wa:'Bonjour, je veux commander TELEGRAM PREMIUM (3500 XOF)'
+  },
+  {
+    id:'adblock', emoji:'🚫', name:'BLOQUEUR DE PUBLICITÉS',
+    price:1000, cat:'ia', badge:'new',
+    short:'Solution blocage publicités sur tous vos appareils.',
+    desc:'Solution complète de blocage des publicités sur tous vos appareils. Plus de pubs intrusives, navigation plus rapide, économies de données mobiles et protection contre les malwares.',
+    grad:'linear-gradient(135deg,#e74c3c,#c0392b)',
+    tags:['📱 Android/iPhone/PC','⚡ Vitesse boostée'],
+    wa:'Bonjour, je veux commander BLOQUEUR DE PUBLICITES (1000 XOF)'
+  },
+  {
+    id:'v2ray', emoji:'🔒', name:'V2RAY / TROJAN VPN',
+    price:3500, cat:'vpn', badge:'vpn',
+    short:'Comptes V2Ray/Trojan illimités, navigation ultra-sécurisée.',
+    desc:'Comptes V2Ray et Trojan illimités pour une navigation ultra-sécurisée et anonyme. Contournez toutes les restrictions géographiques avec les protocoles VPN les plus avancés du marché.',
+    grad:'linear-gradient(135deg,#2c3e50,#3498db)',
+    tags:['🌍 50+ pays','♾️ Illimité','🔒 Zéro log'],
+    wa:'Bonjour, je veux commander V2RAY/TROJAN VPN (3500 XOF)'
+  },
+  {
+    id:'vpn-revendeur', emoji:'🛡️', name:'COMPTE VPN REVENDEUR',
+    price:3500, cat:'vpn', badge:'vpn',
+    short:'Compte revendeur VPN premium. Revendez et gagnez.',
+    desc:'Compte revendeur VPN premium pour créer votre propre business. Panneau de gestion clients inclus, marges bénéficiaires élevées et support technique prioritaire. Formation business incluse.',
+    grad:'linear-gradient(135deg,#134e5e,#71b280)',
+    tags:['💼 Business VPN','👥 Gestion clients','📚 Formation incluse'],
+    wa:'Bonjour, je veux commander COMPTE VPN REVENDEUR (3500 XOF)'
+  },
+  {
+    id:'vps-vierge', emoji:'🖥️', name:'VPS VIERGE',
+    price:5000, cat:'vpn', badge:'new',
+    short:'Serveur VPS vierge, prêt à configurer selon vos besoins.',
+    desc:'VPS Vierge à 5000 FCFA. Serveur privé virtuel entièrement vierge prêt à déployer. Idéal pour héberger vos sites, bots, VPN ou applications. Accès root complet, IP dédiée, bande passante illimitée.',
+    grad:'linear-gradient(135deg,#1a1a2e,#e94560)',
+    tags:['🖥️ Accès root complet','🌐 IP dédiée','⚡ Haute performance'],
+    wa:'Bonjour, je veux commander VPS VIERGE (5000 XOF)'
+  },
+  {
+    id:'ia-tools-pro', emoji:'🧰', name:'IA TOOLS PRO',
+    price:1999, cat:'ia', badge:'new',
+    short:'Pack complet d\'outils IA professionnels. Boostez votre productivité.',
+    desc:'IA Tools Pro à 1999 FCFA. Pack complet d\'outils d\'intelligence artificielle pour professionnels : génération de texte, images, vidéos, transcriptions, traduction et bien plus. Accès illimité à tous les outils.',
+    grad:'linear-gradient(135deg,#f953c6,#b91d73)',
+    tags:['🤖 Multi-outils IA','🎨 Images & Texte','♾️ Accès illimité'],
+    wa:'Bonjour, je veux commander IA TOOLS PRO (1999 XOF)'
+  }
+];
+
+/* ─────────────────────────────────────────
+   PANIER
+─────────────────────────────────────────── */
+let cart = [];
+
+function addToCart(productId, event) {
+  if(event) event.stopPropagation();
+  const p = PRODUCTS.find(x => x.id === productId);
+  if(!p) return;
+
+  cart.push({...p, cartId: Date.now() + Math.random()});
+  updateCartUI();
+  showToast('✓ ' + p.name + ' ajouté !', 'success');
+
+  // ── Animation époustouflante du panier flottant ──
+  const cartEl = document.querySelector('.cart-float');
+  if(cartEl){
+    cartEl.classList.remove('cart-added');
+    void cartEl.offsetWidth; // reflow
+    cartEl.classList.add('cart-added');
+    setTimeout(() => cartEl.classList.remove('cart-added'), 750);
+
+    // Particules d'explosion depuis le panier
+    const rect = cartEl.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const colors = ['#d01414','#7c3aed','#a78bfa','#f87171','#fbbf24','#34d399'];
+    for(let i = 0; i < 14; i++){
+      const dot = document.createElement('div');
+      dot.className = 'cart-particle';
+      const angle = (Math.PI * 2 * i) / 14;
+      const dist  = 55 + Math.random() * 45;
+      const tx = Math.cos(angle) * dist;
+      const ty = Math.sin(angle) * dist;
+      dot.style.cssText = `
+        left:${cx - 4}px;top:${cy - 4}px;
+        background:${colors[i % colors.length]};
+        --tx:${tx}px;--ty:${ty}px;
+        animation-delay:${i * 0.025}s;
+        width:${6 + Math.random()*6}px;
+        height:${6 + Math.random()*6}px;
+      `;
+      document.body.appendChild(dot);
+      setTimeout(() => dot.remove(), 900);
+    }
+
+    // Badge pop animé
+    const badge = document.getElementById('cartFloatBadge');
+    if(badge){
+      badge.classList.remove('badge-pop');
+      void badge.offsetWidth;
+      badge.classList.add('badge-pop');
+      setTimeout(() => badge.classList.remove('badge-pop'), 400);
+    }
+  }
+
+  // Feedback bouton
+  const btn = document.getElementById('add-' + productId);
+  if(btn){
+    btn.classList.add('added');
+    btn.textContent = '✓ Ajouté';
+    setTimeout(() => {
+      btn.classList.remove('added');
+      btn.innerHTML = '🛒 Ajouter';
+    }, 1600);
+  }
+}
+
+function removeFromCart(cartId) {
+  cart = cart.filter(x => x.cartId !== cartId);
+  updateCartUI();
+}
+
+function updateCartUI() {
+  const count = cart.length;
+  const total = cart.reduce((s, x) => s + x.price, 0);
+
+  // Badge panier flottant uniquement
+  [document.getElementById('cartFloatBadge')].forEach(el => {
+    if(!el) return;
+    el.textContent = count;
+    el.classList.toggle('show', count > 0);
+  });
+
+  // Corps panier dans le drawer
+  const itemsDiv = document.getElementById('cartItems');
+  const footerDiv = document.getElementById('cartFooter');
+  if(!itemsDiv) return;
+
+  if(count === 0){
+    itemsDiv.innerHTML = `
+      <div class="cart-empty">
+        <div class="cart-empty-icon">🛒</div>
+        <div>Votre panier est vide</div>
+        <div style="font-size:12px;margin-top:6px;color:#5a5080">Cliquez sur un produit pour l'ajouter</div>
+      </div>`;
+    if(footerDiv) footerDiv.style.display = 'none';
+    return;
+  }
+
+  itemsDiv.innerHTML = cart.map(item => `
+    <div class="cart-item">
+      <div class="cart-item-emoji" style="background:${item.grad}">${item.emoji}</div>
+      <div class="cart-item-info">
+        <div class="cart-item-name">${item.name}</div>
+        <div class="cart-item-price">${item.price.toLocaleString('fr-FR')} XOF</div>
+      </div>
+      <div class="cart-item-del" onclick="removeFromCart(${item.cartId})">✕</div>
+    </div>`).join('');
+
+  if(footerDiv){
+    footerDiv.style.display = 'block';
+    document.getElementById('cartTotal').textContent =
+      total.toLocaleString('fr-FR') + ' XOF';
+
+    // Construire le message WhatsApp
+    const msg = '🛒 *COMMANDE Mr RHAFF SERVICE*\n\n' +
+      cart.map((x,i) => `${i+1}. ${x.name} — ${x.price.toLocaleString()} XOF`).join('\n') +
+      '\n\n💰 *TOTAL : ' + total.toLocaleString('fr-FR') + ' XOF*\n\nBonjour, je souhaite commander ces services.';
+    document.getElementById('btnOrder').href =
+      WA_NUMBER + '?text=' + encodeURIComponent(msg);
+  }
+}
+
+/* ─────────────────────────────────────────
+   RENDU PRODUITS
+─────────────────────────────────────────── */
+let currentFilter = 'all';
+let searchQuery   = '';
+
+function renderProducts() {
+  const grid = document.getElementById('productsGrid');
+  const q = searchQuery.toLowerCase();
+
+  const filtered = PRODUCTS.filter(p => {
+    const matchCat = currentFilter === 'all' || p.cat === currentFilter;
+    const matchQ   = !q || p.name.toLowerCase().includes(q) ||
+                          p.short.toLowerCase().includes(q);
+    return matchCat && matchQ;
+  });
+
+  if(!filtered.length){
+    grid.innerHTML = `
+      <div style="grid-column:1/-1;text-align:center;padding:60px 20px;color:var(--muted)">
+        <div style="font-size:44px;margin-bottom:14px">🔍</div>
+        <div style="font-family:var(--font-h);font-size:18px;color:var(--white);margin-bottom:6px">Aucun résultat</div>
+        <div>Essayez un autre mot-clé ou catégorie</div>
+      </div>`;
+    return;
+  }
+
+  const badgeMap = {
+    hot:'<div class="pbadge badge-hot">🔥 Populaire</div>',
+    new:'<div class="pbadge badge-new">✨ Nouveau</div>',
+    vpn:'<div class="pbadge badge-vpn">🔐 VPN</div>',
+    form:'<div class="pbadge badge-form">📚 Formation</div>',
+  };
+
+  grid.innerHTML = filtered.map(p => {
+    const imgFile = `product-${p.id}.png`;
+
+    // Cas spécial : VPN PREMIUM avec sélecteur d'abonnement
+    if(p.vpnOptions){
+      const opts = p.vpnOptions;
+      return `
+    <div class="pcard reveal" id="pcard-${p.id}">
+      ${p.badge ? badgeMap[p.badge]||'' : ''}
+      <div class="pcard-top">
+        <div class="pcard-top-bg" style="background:${p.grad}"></div>
+        <img class="pcard-img" src="${imgFile}"
+             onload="this.classList.add('loaded');var t=this.parentNode;t.querySelector('.pcard-emoji').style.display='none';t.querySelector('.btn-img-upload').style.display='none';"
+             onerror="this.style.display='none'"
+             alt="${p.name}"/>
+        <span class="pcard-emoji">${p.emoji}</span>
+        <button class="btn-img-upload" onclick="openImageUpload('${p.id}');event.stopPropagation()" title="Changer l'image">📷</button>
+      </div>
+      <div class="pcard-body">
+        <div class="pcard-name">${p.name}</div>
+        <div class="pcard-desc" data-full="${encodeURIComponent(p.short)}">${p.short}</div>
+      </div>
+      <div class="pcard-tags">
+        ${p.tags.map(t=>`<span class="ptag">${t}</span>`).join('')}
+        <span class="ptag">⏱️ Livraison rapide</span>
+      </div>
+      <div style="padding:0 18px 12px">
+        <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:10px">
+          ${opts.map((o,i)=>`<button
+            class="vpn-opt-btn${i===0?' active':''}"
+            data-idx="${i}"
+            onclick="selectVpnOpt('${p.id}',${i},event)">${o.label}</button>`).join('')}
+        </div>
+        <div id="vpn-price-${p.id}" class="pcard-price" style="margin-bottom:8px">${opts[0].price.toLocaleString('fr-FR')}<small>XOF</small></div>
+      </div>
+      <div class="pcard-foot" style="padding-top:0">
+        <div></div>
+        <div style="display:flex;gap:7px;align-items:center">
+          <button class="btn-add" id="add-${p.id}"
+                  onclick="addToCartVpn('${p.id}',event)">🛒 Commander</button>
+          <a id="vpn-wa-${p.id}" href="${WA_NUMBER}?text=${encodeURIComponent(opts[0].wa)}" target="_blank" class="btn-wa-card"
+             onclick="event.stopPropagation()" title="Commander direct WhatsApp">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
+            WA
+          </a>
+        </div>
+      </div>
+    </div>`;
+    }
+
+    const waUrl = WA_NUMBER + '?text=' + encodeURIComponent(p.wa);
+    return `
+    <div class="pcard reveal" id="pcard-${p.id}" onclick="addToCart('${p.id}',event)">
+      ${p.badge ? badgeMap[p.badge]||'' : ''}
+      <div class="pcard-top">
+        <div class="pcard-top-bg" style="background:${p.grad}"></div>
+        <img class="pcard-img" src="${imgFile}"
+             onload="this.classList.add('loaded');var t=this.parentNode;t.querySelector('.pcard-emoji').style.display='none';t.querySelector('.btn-img-upload').style.display='none';"
+             onerror="this.style.display='none'"
+             alt="${p.name}"/>
+        <span class="pcard-emoji">${p.emoji}</span>
+        <button class="btn-img-upload" onclick="openImageUpload('${p.id}');event.stopPropagation()" title="Changer l'image">📷</button>
+      </div>
+      <div class="pcard-body">
+        <div class="pcard-name">${p.name}</div>
+        <div class="pcard-desc" data-full="${encodeURIComponent(p.short)}">${p.short}</div>
+      </div>
+      <div class="pcard-tags">
+        ${p.tags.map(t=>`<span class="ptag">${t}</span>`).join('')}
+        <span class="ptag">⏱️ Livraison rapide</span>
+      </div>
+      <div class="pcard-foot">
+        <div class="pcard-price">${p.price.toLocaleString('fr-FR')}<small>XOF</small></div>
+        <div style="display:flex;gap:7px;align-items:center">
+          <button class="btn-add" id="add-${p.id}"
+                  onclick="addToCart('${p.id}',event)">🛒 Ajouter</button>
+          <a href="${waUrl}" target="_blank" class="btn-wa-card"
+             onclick="event.stopPropagation()" title="Commander direct WhatsApp">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
+            WA
+          </a>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+
+  requestAnimationFrame(observeReveal);
+  initTypingObserver();
+}
+
+function setFilter(cat, btn){
+  currentFilter = cat;
+  document.querySelectorAll('.filt').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderProducts();
+}
+
+function handleSearch(){
+  searchQuery = document.getElementById('searchInput').value;
+  renderProducts();
+}
+
+/* ─────────────────────────────────────────
+   ANIMATION TYPEWRITER AU SCROLL
+─────────────────────────────────────────── */
+function initTypingObserver(){
+  const descs = document.querySelectorAll('.pcard-desc:not([data-typed])');
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if(!entry.isIntersecting) return;
+      const el = entry.target;
+      el.setAttribute('data-typed','1');
+      io.unobserve(el);
+      typewriterEffect(el);
+    });
+  }, { threshold:0.6 });
+  descs.forEach(d => io.observe(d));
+}
+
+function typewriterEffect(el){
+  const text = decodeURIComponent(el.dataset.full || el.textContent);
+  el.textContent = '';
+  let i = 0;
+  const speed = Math.max(12, Math.min(28, 1200 / text.length));
+  const timer = setInterval(() => {
+    el.textContent += text[i];
+    i++;
+    if(i >= text.length) clearInterval(timer);
+  }, speed);
+}
+
+/* ─────────────────────────────────────────
+   DRAWER
+─────────────────────────────────────────── */
+let drawerOpen = false;
+let activeTab  = 'cart';
+
+function toggleDrawer(){
+  drawerOpen ? closeDrawer() : openDrawer(activeTab);
+}
+
+function openDrawer(tab){
+  drawerOpen = true;
+  document.getElementById('drawer').classList.add('open');
+  document.getElementById('drawerOverlay').classList.add('open');
+  document.getElementById('hamburger').classList.add('open');
+  document.body.style.overflow = 'hidden';
+  if(tab) switchDrawerTab(tab);
+}
+
+function closeDrawer(){
+  drawerOpen = false;
+  document.getElementById('drawer').classList.remove('open');
+  document.getElementById('drawerOverlay').classList.remove('open');
+  document.getElementById('hamburger').classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+function switchDrawerTab(tab){
+  activeTab = tab;
+  document.getElementById('drawer-cart').style.display = tab==='cart' ? '' : 'none';
+  document.getElementById('drawer-auth').style.display = tab==='auth' ? '' : 'none';
+  document.getElementById('tab-cart').classList.toggle('active', tab==='cart');
+  document.getElementById('tab-auth').classList.toggle('active', tab==='auth');
+}
+
+/* ─────────────────────────────────────────
+   AUTH TAB
+─────────────────────────────────────────── */
+function switchAuthTab(tab){
+  document.getElementById('form-login').style.display    = tab==='login' ? '' : 'none';
+  document.getElementById('form-register').style.display = tab==='register' ? '' : 'none';
+  document.getElementById('atab-login').classList.toggle('active', tab==='login');
+  document.getElementById('atab-register').classList.toggle('active', tab==='register');
+}
+
+/* ─────────────────────────────────────────
+   SUPABASE AUTH
+─────────────────────────────────────────── */
+function initSB(){
+  try{
+    sb = window.supabase.createClient(SB_URL, SB_KEY);
+    checkSession();
+    sb.auth.onAuthStateChange(async (evt, session) => {
+      if(session?.user){
+        setLoggedIn(session.user);
+        if(evt==='SIGNED_IN') await saveUserProfile(session.user);
+      } else { setLoggedOut(); }
+    });
+    trackVisit();
+  } catch(e){ console.warn('Supabase non configuré'); }
+}
+
+async function checkSession(){
+  if(!sb) return;
+  const { data } = await sb.auth.getSession();
+  if(data?.session?.user) setLoggedIn(data.session.user);
+}
+
+function setLoggedIn(user){
+  currentUser = user;
+  const name  = user.user_metadata?.full_name || user.email?.split('@')[0] || 'Utilisateur';
+  const init  = name.charAt(0).toUpperCase();
+  document.getElementById('auth-loggedin').style.display  = '';
+  document.getElementById('auth-loggedout').style.display = 'none';
+  document.getElementById('userName').textContent   = name;
+  document.getElementById('userEmail').textContent  = user.email || '';
+  document.getElementById('userAvatar').textContent = init;
+  const av = user.user_metadata?.avatar_url;
+  if(av){
+    document.getElementById('userAvatar').innerHTML =
+      `<img src="${av}" alt="avatar" onerror="this.parentNode.textContent='${init}'"/>`;
+  }
+}
+
+function setLoggedOut(){
+  currentUser = null;
+  document.getElementById('auth-loggedin').style.display  = 'none';
+  document.getElementById('auth-loggedout').style.display = '';
+}
+
+async function doLogin(){
+  const email = document.getElementById('loginEmail').value.trim();
+  const pass  = document.getElementById('loginPass').value;
+  const msg   = document.getElementById('login-msg');
+  const btn   = document.getElementById('btnLogin');
+  if(!email || !pass){ showMsg(msg,'error','Remplissez tous les champs.'); return; }
+  btn.disabled = true; btn.innerHTML = '<div class="spin"></div>';
+  if(!sb){
+    setTimeout(()=>{
+      setLoggedIn({email, user_metadata:{full_name:email.split('@')[0]}});
+      closeDrawer(); showToast('✅ Connecté (mode démo)', 'success');
+      btn.disabled=false; btn.textContent='Se connecter';
+    },800); return;
+  }
+  const { error } = await sb.auth.signInWithPassword({email, password:pass});
+  if(error){
+    showMsg(msg,'error', error.message.includes('Invalid') ? 'Email ou mot de passe incorrect.' : error.message);
+  } else {
+    if(stayLogged) localStorage.setItem('_rhaff_stay', Date.now() + 2592000000);
+    closeDrawer();
+    showToast('✅ Connexion réussie !' + (stayLogged ? ' (30 jours)' : ''), 'success');
+  }
+  btn.disabled=false; btn.textContent='Se connecter';
+}
+
+async function doRegister(){
+  const name  = document.getElementById('regName').value.trim();
+  const email = document.getElementById('regEmail').value.trim();
+  const pass  = document.getElementById('regPass').value;
+  const msg   = document.getElementById('register-msg');
+  const btn   = document.getElementById('btnRegister');
+  if(!name||!email||!pass){ showMsg(msg,'error','Remplissez tous les champs.'); return; }
+  if(pass.length<8){ showMsg(msg,'error','Mot de passe : 8 caractères minimum.'); return; }
+  btn.disabled=true; btn.innerHTML='<div class="spin"></div>';
+  if(!sb){
+    setTimeout(()=>{
+      setLoggedIn({email, user_metadata:{full_name:name}});
+      closeDrawer(); showToast('✅ Compte créé (mode démo)','success');
+      btn.disabled=false; btn.textContent='Créer mon compte';
+    },800); return;
+  }
+  const { error } = await sb.auth.signUp({
+    email, password:pass,
+    options:{ data:{ full_name:name } }
+  });
+  if(error) showMsg(msg,'error', error.message.includes('registered') ? 'Email déjà utilisé.' : error.message);
+  else showMsg(msg,'success','✅ Compte créé ! Vérifiez votre email.');
+  btn.disabled=false; btn.textContent='Créer mon compte';
+}
+
+async function doGoogle(){
+  if(!sb){ showToast('Erreur de connexion Supabase','error'); return; }
+  try{
+    const { error } = await sb.auth.signInWithOAuth({
+      provider:'google',
+      options:{ redirectTo: window.location.href }
+    });
+    if(error) showToast('Erreur Google : ' + error.message,'error');
+  }catch(e){ showToast('Erreur Google OAuth','error'); }
+}
+
+async function doFacebook(){
+  if(!sb){ showToast('Erreur de connexion Supabase','error'); return; }
+  try{
+    const { error } = await sb.auth.signInWithOAuth({
+      provider:'facebook',
+      options:{ redirectTo: window.location.href }
+    });
+    if(error) showToast('Erreur Facebook : ' + error.message,'error');
+  }catch(e){ showToast('Erreur Facebook OAuth','error'); }
+}
+
+async function signOut(){
+  if(sb) await sb.auth.signOut();
+  setLoggedOut();
+  showToast('👋 Déconnecté','info');
+}
+
+/* ─────────────────────────────────────────
+   RESTER CONNECTÉ 30 JOURS
+─────────────────────────────────────────── */
+let stayLogged = false;
+function toggleStayLogged(){
+  stayLogged = !stayLogged;
+  const wrap  = document.getElementById('stayToggleWrap');
+  const thumb = document.getElementById('stayToggleThumb');
+  if(!wrap||!thumb) return;
+  if(stayLogged){
+    wrap.style.background='var(--violet)'; wrap.style.borderColor='var(--violet)';
+    thumb.style.transform='translateX(18px)';
+  } else {
+    wrap.style.background='var(--border2)'; wrap.style.borderColor='var(--border2)';
+    thumb.style.transform='translateX(0)';
+  }
+}
+
+/* ─────────────────────────────────────────
+   TRACKING VISITES
+─────────────────────────────────────────── */
+async function trackVisit(){
+  if(!sb) return;
+  try{
+    let sid = sessionStorage.getItem('_vsid');
+    if(!sid){ sid = Math.random().toString(36).slice(2); sessionStorage.setItem('_vsid',sid); }
+    await sb.from('site_visits').insert([{
+      page: window.location.pathname||'/',
+      referrer: document.referrer||null,
+      user_agent: navigator.userAgent,
+      screen_width: window.innerWidth,
+      session_id: sid,
+      created_at: new Date().toISOString()
+    }]);
+  }catch(e){}
+}
+
+/* ─────────────────────────────────────────
+   SAUVEGARDE PROFIL UTILISATEUR
+─────────────────────────────────────────── */
+async function saveUserProfile(user){
+  if(!sb||!user) return;
+  try{
+    await sb.from('user_profiles').upsert({
+      id: user.id,
+      full_name: user.user_metadata?.full_name || user.email?.split('@')[0] || 'Utilisateur',
+      email: user.email,
+      avatar_url: user.user_metadata?.avatar_url || null,
+      provider: user.app_metadata?.provider || 'email',
+      created_at: new Date().toISOString()
+    },{ onConflict:'id' });
+  }catch(e){}
+}
+
+/* ─────────────────────────────────────────
+   UPLOAD IMAGE PRODUIT
+─────────────────────────────────────────── */
+async function uploadProductImage(productId, file){
+  if(!sb||!file) return null;
+  try{
+    const ext  = file.name.split('.').pop().toLowerCase();
+    const path = `${productId}.${ext}`;
+    const { error: upErr } = await sb.storage
+      .from('product-images').upload(path, file,{ upsert:true, contentType:file.type });
+    if(upErr){ showToast('Erreur upload : '+upErr.message,'error'); return null; }
+    const { data: urlData } = sb.storage.from('product-images').getPublicUrl(path);
+    const imageUrl = urlData.publicUrl;
+    await sb.from('product_images').upsert({
+      product_id: productId, image_url: imageUrl,
+      updated_at: new Date().toISOString()
+    },{ onConflict:'product_id' });
+    return imageUrl;
+  }catch(e){ showToast('Erreur upload image','error'); return null; }
+}
+
+function openImageUpload(productId){
+  const input = document.createElement('input');
+  input.type='file'; input.accept='image/png,image/jpeg,image/webp,image/gif';
+  input.onchange = async (e) => {
+    const file = e.target.files[0];
+    if(!file) return;
+    showToast('Upload en cours...','info');
+    const url = await uploadProductImage(productId, file);
+    if(url){
+      const card = document.getElementById('pcard-'+productId);
+      if(card){
+        const img = card.querySelector('.pcard-img');
+        if(img){
+          img.src = url; img.style.display='block'; img.classList.add('loaded');
+          const em  = card.querySelector('.pcard-emoji');
+          const btn = card.querySelector('.btn-img-upload');
+          if(em)  em.style.display='none';
+          if(btn) btn.style.display='none';
+        }
+      }
+      showToast('✅ Image mise à jour !','success');
+    }
+  };
+  input.click();
+}
+
+async function loadProductImages(){
+  if(!sb) return;
+  try{
+    const { data, error } = await sb.from('product_images').select('product_id,image_url');
+    if(error||!data) return;
+    data.forEach(row => {
+      const card = document.getElementById('pcard-'+row.product_id);
+      if(card){
+        const img = card.querySelector('.pcard-img');
+        if(img){
+          img.src = row.image_url; img.style.display='block';
+          img.onload = ()=>{
+            img.classList.add('loaded');
+            const em  = card.querySelector('.pcard-emoji');
+            const btn = card.querySelector('.btn-img-upload');
+            if(em)  em.style.display='none';
+            if(btn) btn.style.display='none';
+          };
+        }
+      }
+    });
+  }catch(e){}
+}
+
+/* ─────────────────────────────────────────
+   UTILITAIRES
+─────────────────────────────────────────── */
+function showMsg(el, type, text){
+  el.textContent=text; el.className='auth-msg '+type+' show';
+  setTimeout(()=>el.classList.remove('show'),4500);
+}
+
+let _tt;
+function showToast(msg, type='info'){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.className='toast '+type+' show';
+  clearTimeout(_tt); _tt=setTimeout(()=>t.classList.remove('show'),3200);
+}
+
+/* ─────────────────────────────────────────
+   REVEAL (IntersectionObserver)
+─────────────────────────────────────────── */
+function observeReveal(){
+  const io = new IntersectionObserver((entries)=>{
+    entries.forEach((e,i)=>{
+      if(!e.isIntersecting) return;
+      setTimeout(()=>e.target.classList.add('visible'), i*55);
+      io.unobserve(e.target);
+    });
+  },{threshold:0.1,rootMargin:'0px 0px -30px 0px'});
+  document.querySelectorAll('.reveal:not(.visible)').forEach(el=>io.observe(el));
+}
+
+/* ─────────────────────────────────────────
+   CANVAS — NEIGE + PARTICULES (fond blanc)
+─────────────────────────────────────────── */
+function initParticles(){
+  const canvas = document.getElementById('particles-canvas');
+  const ctx    = canvas.getContext('2d');
+  let W = canvas.width  = window.innerWidth;
+  let H = canvas.height = window.innerHeight;
+  window.addEventListener('resize',()=>{
+    W = canvas.width  = window.innerWidth;
+    H = canvas.height = window.innerHeight;
+    snowflakes.forEach(s=>{ s.x=Math.random()*W; s.y=Math.random()*H; });
+  });
+
+  // Flocons de neige — visibles sur fond blanc : couleur violette/rouge légère
+  const SNOW_COLORS = [
+    'rgba(124,58,237,',   // violet
+    'rgba(208,20,20,',    // rouge
+    'rgba(167,139,250,',  // violet clair
+    'rgba(100,80,200,',   // bleu-violet
+  ];
+  const NB_SNOW = Math.min(90, Math.floor(W/14));
+  const snowflakes = Array.from({length: NB_SNOW}, ()=>({
+    x:   Math.random()*W,
+    y:   Math.random()*H,
+    r:   Math.random()*3.5+1.2,
+    vx:  (Math.random()-0.5)*0.5,
+    vy:  Math.random()*0.9+0.25,
+    alpha: Math.random()*0.18+0.06,
+    color: SNOW_COLORS[Math.floor(Math.random()*SNOW_COLORS.length)],
+    wobble: Math.random()*Math.PI*2,
+    wobbleSpeed: (Math.random()-0.5)*0.02,
+  }));
+
+  // Particules lumineuses montantes
+  const NB_PART = Math.min(50, Math.floor(W*H/28000));
+  const particles = Array.from({length:NB_PART},()=>({
+    x:   Math.random()*W,
+    y:   Math.random()*H,
+    r:   Math.random()*1.8+0.5,
+    vx:  (Math.random()-0.5)*0.3,
+    vy:  -(Math.random()*0.4+0.1),
+    alpha: Math.random()*0.2+0.05,
+    color: SNOW_COLORS[Math.floor(Math.random()*SNOW_COLORS.length)],
+    life:  Math.random(),
+    decay: Math.random()*0.002+0.001,
+  }));
+
+  function draw(){
+    ctx.clearRect(0,0,W,H);
+
+    // Flocons de neige
+    const now = Date.now()*0.001;
+    snowflakes.forEach(s=>{
+      s.wobble += s.wobbleSpeed;
+      s.x += s.vx + Math.sin(now + s.wobble)*0.4;
+      s.y += s.vy;
+      if(s.y > H+10){ s.y=-10; s.x=Math.random()*W; }
+      if(s.x < -10) s.x=W+10;
+      if(s.x > W+10) s.x=-10;
+
+      // Flocon avec halo doux
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI*2);
+      ctx.fillStyle = s.color + s.alpha + ')';
+      ctx.fill();
+
+      // Croix de flocon pour les plus grands
+      if(s.r > 2.5){
+        ctx.save();
+        ctx.translate(s.x, s.y);
+        ctx.strokeStyle = s.color + (s.alpha*0.7) + ')';
+        ctx.lineWidth = 0.8;
+        for(let i=0;i<3;i++){
+          ctx.rotate(Math.PI/3);
+          ctx.beginPath();
+          ctx.moveTo(0,-s.r*1.8);
+          ctx.lineTo(0,s.r*1.8);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    });
+
+    // Particules montantes
+    particles.forEach(p=>{
+      p.x+=p.vx; p.y+=p.vy; p.life-=p.decay;
+      if(p.life<=0||p.y<-10){
+        p.x=Math.random()*W; p.y=H+10; p.life=1;
+        p.alpha=Math.random()*0.2+0.05;
+      }
+      const a = p.alpha*Math.min(p.life*3,1);
+      ctx.beginPath();
+      ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+      ctx.fillStyle = p.color+a+')';
+      ctx.fill();
+    });
+
+    requestAnimationFrame(draw);
+  }
+  draw();
+}
+
+/* ─────────────────────────────────────────
+   COMPTEUR ANIMÉ (count-up)
+─────────────────────────────────────────── */
+function animateCounters(){
+  const kpis = document.querySelectorAll('.kpi-n[data-target]');
+  const io = new IntersectionObserver((entries)=>{
+    entries.forEach(entry=>{
+      if(!entry.isIntersecting) return;
+      io.unobserve(entry.target);
+      const el     = entry.target;
+      const target = parseInt(el.dataset.target);
+      const suffix = el.dataset.suffix || '';
+      const prefix = el.dataset.prefix || '';
+      const dur    = 1800;
+      const step   = 16;
+      const steps  = Math.floor(dur/step);
+      let current  = 0;
+      const inc    = target/steps;
+      const timer = setInterval(()=>{
+        current += inc;
+        if(current >= target){
+          current = target;
+          clearInterval(timer);
+        }
+        el.textContent = prefix + Math.floor(current) + suffix;
+      }, step);
+    });
+  },{threshold:0.5});
+  kpis.forEach(el=>io.observe(el));
+}
+
+/* ─────────────────────────────────────────
+   VPN PREMIUM — SÉLECTEUR D'ABONNEMENT
+─────────────────────────────────────────── */
+const vpnSelectedIdx = {}; // pid → idx option
+
+function selectVpnOpt(pid, idx, event){
+  if(event) event.stopPropagation();
+  vpnSelectedIdx[pid] = idx;
+  const p = PRODUCTS.find(x => x.id === pid);
+  if(!p || !p.vpnOptions) return;
+  const opt = p.vpnOptions[idx];
+  // Mise à jour prix affiché
+  const priceEl = document.getElementById('vpn-price-' + pid);
+  if(priceEl) priceEl.innerHTML = opt.price.toLocaleString('fr-FR') + '<small>XOF</small>';
+  // Mise à jour lien WA
+  const waEl = document.getElementById('vpn-wa-' + pid);
+  if(waEl) waEl.href = WA_NUMBER + '?text=' + encodeURIComponent(opt.wa);
+  // Style boutons
+  document.querySelectorAll(`#pcard-${pid} .vpn-opt-btn`).forEach((b,i) => {
+    b.classList.toggle('active', i === idx);
+  });
+}
+
+function addToCartVpn(pid, event){
+  if(event) event.stopPropagation();
+  const p = PRODUCTS.find(x => x.id === pid);
+  if(!p || !p.vpnOptions) return;
+  const idx = vpnSelectedIdx[pid] || 0;
+  const opt = p.vpnOptions[idx];
+  const item = {...p, price: opt.price, name: p.name + ' — ' + opt.label, wa: opt.wa, cartId: Date.now() + Math.random()};
+  cart.push(item);
+  updateCartUI();
+  showToast('✓ ' + item.name + ' ajouté !', 'success');
+  // Animation panier
+  const cartEl = document.querySelector('.cart-float');
+  if(cartEl){
+    cartEl.classList.remove('cart-added');
+    void cartEl.offsetWidth;
+    cartEl.classList.add('cart-added');
+    setTimeout(() => cartEl.classList.remove('cart-added'), 750);
+    const badge = document.getElementById('cartFloatBadge');
+    if(badge){ badge.classList.remove('badge-pop'); void badge.offsetWidth; badge.classList.add('badge-pop'); setTimeout(()=>badge.classList.remove('badge-pop'),400); }
+  }
+  const btn = document.getElementById('add-' + pid);
+  if(btn){ btn.classList.add('added'); btn.textContent='✓ Ajouté'; setTimeout(()=>{ btn.classList.remove('added'); btn.innerHTML='🛒 Commander'; },1600); }
+}
+
+/* ─────────────────────────────────────────
+   CARROUSEL AVIS — DONNÉES STATIQUES + SUPABASE
+─────────────────────────────────────────── */
+const BASE_REVIEWS = [
+  {
+    author:'Kofi Mensah', loc:'🇨🇮 Abidjan, Côte d\'Ivoire', rating:5,
+    comment:'Netflix Premium reçu en moins de 10 minutes ! Le service est vraiment sérieux, je commande régulièrement. Je recommande à tous mes amis.',
+    service:'NETFLIX PREMIUM',
+    photo:'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=80&h=80&fit=crop&crop=face',
+    created_at:'2026-04-28T10:22:00Z'
+  },
+  {
+    author:'Aminata Diallo', loc:'🇧🇫 Ouagadougou, Burkina Faso', rating:5,
+    comment:'La formation VPN m\'a tout appris de A à Z. Maintenant je revends des abonnements et je génère des revenus chaque mois. Merci Mr RHAFF !',
+    service:'FORMATION VPN/VPS',
+    photo:'https://images.unsplash.com/photo-1531123897727-8f129e1688ce?w=80&h=80&fit=crop&crop=face',
+    created_at:'2026-04-25T14:10:00Z'
+  },
+  {
+    author:'Moussa Coulibaly', loc:'🇨🇮 Bouaké, Côte d\'Ivoire', rating:5,
+    comment:'ChatGPT Pro à 2000 XOF c\'est incroyable ! J\'utilise ça pour mon travail tous les jours. Le support répond toujours rapidement sur WhatsApp.',
+    service:'CHATGPT PRO',
+    photo:'https://images.unsplash.com/photo-1506277886164-e25aa3f4ef7f?w=80&h=80&fit=crop&crop=face',
+    created_at:'2026-04-20T09:05:00Z'
+  },
+  {
+    author:'Fatoumata Ouédraogo', loc:'🇧🇫 Bobo-Dioulasso, Burkina', rating:5,
+    comment:'J\'ai commandé la formation site web et j\'ai créé mon propre site boutique en 3 semaines. Qualité du contenu au top, vraiment professionnel !',
+    service:'FORMATION SITE WEB',
+    photo:'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=80&h=80&fit=crop&crop=face',
+    created_at:'2026-04-15T16:33:00Z'
+  },
+  {
+    author:'Ibrahim Traoré', loc:'🇨🇮 San-Pédro, Côte d\'Ivoire', rating:5,
+    comment:'IPTV illimité avec les matchs en direct, 2000 XOF seulement ! C\'est le meilleur rapport qualité-prix que j\'ai trouvé. Abonnement renouvelé 3 fois.',
+    service:'IPTV ILLIMITÉ',
+    photo:'https://images.unsplash.com/photo-1504257432389-52343af06ae3?w=80&h=80&fit=crop&crop=face',
+    created_at:'2026-04-10T11:48:00Z'
+  },
+  {
+    author:'Mariama Sanogo', loc:'🇧🇫 Koudougou, Burkina Faso', rating:5,
+    comment:'Le bot WhatsApp a révolutionné ma boutique ! J\'automatise mes réponses et je gagne du temps. Service impeccable, livraison en 5 minutes !',
+    service:'BOT WHATSAPP',
+    photo:'https://images.unsplash.com/photo-1567532939604-b6b5b0db2604?w=80&h=80&fit=crop&crop=face',
+    created_at:'2026-04-05T08:17:00Z'
+  },
+  {
+    author:'Sékou Bamba', loc:'🇸🇳 Dakar, Sénégal', rating:5,
+    comment:'VPN Premium impeccable ! Connexion stable même aux heures de pointe. J\'ai pris l\'abonnement 1 mois et je suis très satisfait du rapport qualité-prix.',
+    service:'VPN PREMIUM',
+    photo:'https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?w=80&h=80&fit=crop&crop=face',
+    created_at:'2026-03-30T15:22:00Z'
+  },
+  {
+    author:'Awa Koné', loc:'🇬🇳 Conakry, Guinée', rating:5,
+    comment:'IA Tools Pro est exactement ce qu\'il me fallait pour mon agence ! Outils professionnels, accès illimité. Vraiment un excellent investissement.',
+    service:'IA TOOLS PRO',
+    photo:'https://images.unsplash.com/photo-1589156280159-27698a70f29e?w=80&h=80&fit=crop&crop=face',
+    created_at:'2026-03-22T10:44:00Z'
+  }
+];
+
+function formatReviewDate(isoStr){
+  try{
+    const d = new Date(isoStr);
+    return d.toLocaleDateString('fr-FR',{day:'2-digit',month:'long',year:'numeric'});
+  }catch(e){ return ''; }
+}
+
+function buildReviewCard(rv){
+  const stars = '★'.repeat(rv.rating||5) + '☆'.repeat(5-(rv.rating||5));
+  const photoHtml = rv.photo
+    ? `<img src="${rv.photo}" alt="${rv.author}" style="width:50px;height:50px;border-radius:50%;object-fit:cover;border:2.5px solid var(--border2);display:block" onerror="this.outerHTML='<div style=\\'width:50px;height:50px;border-radius:50%;background:var(--grad);display:flex;align-items:center;justify-content:center;font-size:20px\\'>' + (rv.emoji||'😊') + '</div>'">`
+    : `<div style="width:50px;height:50px;border-radius:50%;background:var(--grad);display:flex;align-items:center;justify-content:center;font-size:20px">${rv.emoji||'😊'}</div>`;
+  return `
+  <div class="review-card-carousel">
+    <div class="review-head">
+      <div style="flex-shrink:0">${photoHtml}</div>
+      <div>
+        <div class="review-name">${rv.author.replace(/</g,'&lt;')}</div>
+        <div class="review-loc">${rv.loc||rv.service||'Client vérifié'}</div>
+      </div>
+    </div>
+    <div class="review-stars" style="display:flex;gap:3px;margin-bottom:10px;font-size:16px;color:#fbbf24">${stars}</div>
+    <p class="review-text">"${rv.comment.replace(/</g,'&lt;').replace(/\n/g,'<br>')}"</p>
+    <span class="review-badge">✅ Client vérifié</span>
+    <div class="review-date">🕐 ${formatReviewDate(rv.created_at)}</div>
+  </div>`;
+}
+
+async function initCarousel(){
+  let reviews = [...BASE_REVIEWS];
+  // Charger depuis Supabase si disponible
+  if(sb){
+    try{
+      const {data,error} = await sb.from('reviews').select('*').order('created_at',{ascending:false}).limit(30);
+      if(!error && data && data.length) reviews = [...data, ...BASE_REVIEWS];
+    }catch(e){}
+  }
+  const track = document.getElementById('reviewsTrack');
+  if(!track) return;
+  // Double le tableau pour la boucle infinie
+  const cards = reviews.map(buildReviewCard).join('');
+  track.innerHTML = cards + cards;
+}
+
+/* ─────────────────────────────────────────
+   FORMULAIRE AVIS
+─────────────────────────────────────────── */
+let currentRating = 0;
+
+function setRating(val){
+  currentRating = val;
+  document.querySelectorAll('.cf-star').forEach(s => {
+    s.classList.toggle('active', parseInt(s.dataset.v) <= val);
+  });
+}
+
+function submitReview(e){
+  e.preventDefault();
+  const name    = document.getElementById('rv-name').value.trim();
+  const service = document.getElementById('rv-service').value;
+  const comment = document.getElementById('rv-comment').value.trim();
+  const msgEl   = document.getElementById('cfMsg');
+  const btn     = e.target.querySelector('.cf-submit');
+
+  if(!name || !comment){
+    msgEl.className='cf-msg error';
+    msgEl.textContent='Veuillez remplir votre prénom et commentaire.';
+    return;
+  }
+  if(currentRating === 0){
+    msgEl.className='cf-msg error';
+    msgEl.textContent='Veuillez sélectionner une note.';
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = 'Publication...';
+
+  const now = new Date().toISOString();
+  const newReview = {
+    author: name,
+    service: service || null,
+    loc: service || 'Client vérifié',
+    rating: currentRating,
+    comment: comment,
+    photo: null,
+    emoji: '😊',
+    created_at: now
+  };
+
+  // Sauvegarde Supabase si dispo
+  if(sb){
+    sb.from('reviews').insert([{
+      author: newReview.author,
+      service: newReview.service,
+      rating: newReview.rating,
+      comment: newReview.comment,
+      created_at: now
+    }]).then(({error}) => {
+      if(error) console.warn('Review save error:', error);
+    });
+  }
+
+  // Ajouter la carte au début du carrousel (avec doublement pour boucle)
+  const track = document.getElementById('reviewsTrack');
+  if(track){
+    const newCard = document.createElement('div');
+    newCard.innerHTML = buildReviewCard(newReview);
+    const card = newCard.firstElementChild;
+    card.style.opacity='0';card.style.transform='scale(0.85)';card.style.transition='all .4s ease';
+    track.insertBefore(card, track.firstChild);
+    setTimeout(()=>{ card.style.opacity='1';card.style.transform='scale(1)'; }, 60);
+  }
+
+  // Reset
+  msgEl.className='cf-msg success';
+  msgEl.textContent='✅ Merci ! Votre avis a été publié.';
+  document.getElementById('rv-name').value='';
+  document.getElementById('rv-comment').value='';
+  document.getElementById('rv-service').value='';
+  setRating(0); currentRating=0;
+  btn.disabled=false; btn.textContent='Publier mon avis';
+  setTimeout(()=>{ msgEl.className='cf-msg'; msgEl.textContent=''; }, 4500);
+}
+
+/* ─────────────────────────────────────────
+   INIT
+─────────────────────────────────────────── */
+document.addEventListener('DOMContentLoaded', () => {
+  renderProducts();
+  initSB();
+  initParticles();
+  animateCounters();
+  initCarousel();
+  setTimeout(()=>{ observeReveal(); loadProductImages(); }, 300);
+  window.addEventListener('scroll', observeReveal, {passive:true});
+  document.addEventListener('keydown', e => {
+    if(e.key === 'Escape') closeDrawer();
+  });
+});
+</script>
+</body>
+</html>
