@@ -2188,6 +2188,10 @@ function renderProducts() {
       ${p.badge ? badgeMap[p.badge]||'' : ''}
       <div class="pcard-top">
         <div class="pcard-top-bg" style="background:${p.grad}"></div>
+        <img class="pcard-img" src="product-${p.id}.png"
+             onload="this.classList.add('loaded');this.parentNode.querySelector('.pcard-emoji').style.display='none';"
+             onerror="this.style.display='none'"
+             alt="${p.name}"/>
         <span class="pcard-emoji">${p.emoji}</span>
       </div>
       <div class="pcard-body">
@@ -2229,6 +2233,10 @@ function renderProducts() {
       ${p.badge ? badgeMap[p.badge]||'' : ''}
       <div class="pcard-top">
         <div class="pcard-top-bg" style="background:${p.grad}"></div>
+        <img class="pcard-img" src="product-${p.id}.png"
+             onload="this.classList.add('loaded');this.parentNode.querySelector('.pcard-emoji').style.display='none';"
+             onerror="this.style.display='none'"
+             alt="${p.name}"/>
         <span class="pcard-emoji">${p.emoji}</span>
       </div>
       <div class="pcard-body">
