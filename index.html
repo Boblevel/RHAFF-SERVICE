@@ -1477,18 +1477,10 @@ footer{
           <span class="cart-total-label">Total</span>
           <span class="cart-total-price" id="cartTotal">0 XOF</span>
         </div>
-        <a id="btnOrder" href="#" target="_blank" class="btn-order"
-           onclick="(function(el){
-             if(!cart.length){event.preventDefault();return;}
-             const total=cart.reduce((s,x)=>s+x.price,0);
-             const msg='🛒 *COMMANDE Mr RHAFF SERVICE*\n\n'+
-               cart.map((x,i)=>(i+1)+'. '+x.name+' — '+x.price.toLocaleString('fr-FR')+' XOF').join('\n')+
-               '\n\n💰 *TOTAL : '+total.toLocaleString('fr-FR')+' XOF*\n\nBonjour, je souhaite acheter ces services.';
-             el.href=WA_NUMBER+'?text='+encodeURIComponent(msg);
-           })(this)">
+        <button id="btnOrder" class="btn-order" onclick="payCart(this)">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 01-8 0"/></svg>
           Acheter maintenant
-        </a>
+        </button>
       </div>
     </div>
 
@@ -1794,6 +1786,49 @@ footer{
 const SB_URL = 'https://pqbmjuyphmevgwzzvdbj.supabase.co';
 const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBxYm1qdXlwaG1ldmd3enp2ZGJqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc2NjQ1MTcsImV4cCI6MjA5MzI0MDUxN30.Fl9qRclu2GCgQoZ9TIYvwMxnj4bXFWBQMAbZ5SM_vVM';
 const WA_NUMBER = 'https://wa.me/22674278850';
+const PAYMENT_API_URL = 'https://pay.rhaffservice.shop/api/create-payment';
+
+/* ─────────────────────────────────────────
+   PAIEMENT LOMOPAY
+─────────────────────────────────────────── */
+async function payWithLomoPay(productName, amount, btnEl) {
+  if (btnEl) {
+    btnEl.disabled = true;
+    btnEl.dataset.originalHtml = btnEl.innerHTML;
+    btnEl.innerHTML = '⏳ Chargement...';
+  }
+  try {
+    const ref = 'RHAFF-' + Date.now();
+    const resp = await fetch(PAYMENT_API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        amount: amount,
+        description: productName,
+        external_reference: ref
+      })
+    });
+    const data = await resp.json();
+    if (data.success && data.checkout_url) {
+      window.location.href = data.checkout_url;
+    } else {
+      showToast(data.error || 'Erreur lors de la création du paiement', 'error');
+    }
+  } catch (e) {
+    showToast('Impossible de contacter le serveur de paiement', 'error');
+  } finally {
+    if (btnEl) {
+      btnEl.disabled = false;
+      btnEl.innerHTML = btnEl.dataset.originalHtml;
+    }
+  }
+}
+
+function payVpn(btnEl) {
+  const pname = btnEl.dataset.pname + ' (' + btnEl.dataset.label + ')';
+  const price = Number(btnEl.dataset.price);
+  payWithLomoPay(pname, price, btnEl);
+}
 
 let sb = null;
 let currentUser = null;
@@ -2132,14 +2167,14 @@ function updateCartUI() {
     footerDiv.style.display = 'block';
     document.getElementById('cartTotal').textContent =
       total.toLocaleString('fr-FR') + ' XOF';
-
-    // Construire le message WhatsApp
-    const msg = '🛒 *COMMANDE Mr RHAFF SERVICE*\n\n' +
-      cart.map((x,i) => `${i+1}. ${x.name} — ${x.price.toLocaleString('fr-FR')} XOF`).join('\n') +
-      '\n\n💰 *TOTAL : ' + total.toLocaleString('fr-FR') + ' XOF*\n\nBonjour, je souhaite acheter ces services.';
-    document.getElementById('btnOrder').href =
-      WA_NUMBER + '?text=' + encodeURIComponent(msg);
   }
+}
+
+function payCart(btnEl) {
+  if (!cart.length) return;
+  const total = cart.reduce((s, x) => s + x.price, 0);
+  const desc = cart.map(x => x.name).join(' + ');
+  payWithLomoPay(desc, total, btnEl);
 }
 
 /* ─────────────────────────────────────────
@@ -2182,7 +2217,6 @@ function renderProducts() {
     // Cas spécial : VPN PREMIUM avec sélecteur d'abonnement
     if(p.vpnOptions){
       const opts = p.vpnOptions;
-      const vpnWaMsg0 = '🛒 *COMMANDE Mr RHAFF SERVICE*\n\n1. ' + p.name + ' — ' + opts[0].label + ' — ' + opts[0].price.toLocaleString('fr-FR') + ' XOF\n\n💰 *TOTAL : ' + opts[0].price.toLocaleString('fr-FR') + ' XOF*\n\nBonjour, je souhaite acheter ce service.';
       return `
     <div class="pcard reveal" id="pcard-${p.id}">
       ${p.badge ? badgeMap[p.badge]||'' : ''}
@@ -2214,18 +2248,19 @@ function renderProducts() {
         <div style="display:flex;gap:7px;align-items:center">
           <button class="btn-add" id="add-${p.id}"
                   onclick="addToCartVpn('${p.id}',event)">🛒 Ajouter</button>
-          <a id="vpn-wa-${p.id}" href="${WA_NUMBER}?text=${encodeURIComponent(vpnWaMsg0)}" target="_blank" class="btn-wa-card"
-             onclick="event.stopPropagation()" title="Acheter maintenant">
+          <button id="vpn-wa-${p.id}" class="btn-wa-card"
+                  data-price="${opts[0].price}" data-label="${opts[0].label}"
+                  data-pname="${p.name.replace(/"/g,'&quot;')}"
+                  onclick="event.stopPropagation();payVpn(this)"
+                  title="Payer maintenant">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 01-8 0"/></svg>
-            Acheter
-          </a>
+            Payer
+          </button>
         </div>
       </div>
     </div>`;
     }
 
-    const waMsg = '🛒 *COMMANDE Mr RHAFF SERVICE*\n\n1. ' + p.name + ' — ' + p.price.toLocaleString('fr-FR') + ' XOF\n\n💰 *TOTAL : ' + p.price.toLocaleString('fr-FR') + ' XOF*\n\nBonjour, je souhaite acheter ce service.';
-    const waUrl = WA_NUMBER + '?text=' + encodeURIComponent(waMsg);
     return `
     <div class="pcard reveal" id="pcard-${p.id}" onclick="addToCart('${p.id}',event)">
       ${p.badge ? badgeMap[p.badge]||'' : ''}
@@ -2248,11 +2283,12 @@ function renderProducts() {
         <div style="display:flex;gap:7px;align-items:center">
           <button class="btn-add" id="add-${p.id}"
                   onclick="addToCart('${p.id}',event)">🛒 Ajouter</button>
-          <a href="${waUrl}" target="_blank" class="btn-wa-card"
-             onclick="event.stopPropagation()" title="Acheter maintenant">
+          <button class="btn-wa-card"
+                  onclick="event.stopPropagation();payWithLomoPay('${p.name.replace(/'/g,"\\'")}', ${p.price}, this)"
+                  title="Payer maintenant">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 01-8 0"/></svg>
-            Acheter
-          </a>
+            Payer
+          </button>
         </div>
       </div>
     </div>`;
@@ -2448,7 +2484,7 @@ async function doGoogle(){
   try{
     const { error } = await sb.auth.signInWithOAuth({
       provider:'google',
-      options:{ redirectTo: window.location.href }
+      options:{ redirectTo: window.location.origin + window.location.pathname }
     });
     if(error) showToast('Erreur Google : ' + error.message,'error');
   }catch(e){ showToast('Erreur Google OAuth','error'); }
@@ -2459,7 +2495,7 @@ async function doFacebook(){
   try{
     const { error } = await sb.auth.signInWithOAuth({
       provider:'facebook',
-      options:{ redirectTo: window.location.href }
+      options:{ redirectTo: window.location.origin + window.location.pathname }
     });
     if(error) showToast('Erreur Facebook : ' + error.message,'error');
   }catch(e){ showToast('Erreur Facebook OAuth','error'); }
@@ -2773,11 +2809,11 @@ function selectVpnOpt(pid, idx, event){
   // Mise à jour prix affiché
   const priceEl = document.getElementById('vpn-price-' + pid);
   if(priceEl) priceEl.innerHTML = opt.price.toLocaleString('fr-FR') + '<small>XOF</small>';
-  // Mise à jour lien WA avec texte pré-rempli dynamique
+  // Mise à jour bouton Payer avec prix/option dynamique
   const waEl = document.getElementById('vpn-wa-' + pid);
   if(waEl){
-    const vpnMsg = '🛒 *COMMANDE Mr RHAFF SERVICE*\n\n1. ' + p.name + ' — ' + opt.label + ' — ' + opt.price.toLocaleString('fr-FR') + ' XOF\n\n💰 *TOTAL : ' + opt.price.toLocaleString('fr-FR') + ' XOF*\n\nBonjour, je souhaite acheter ce service.';
-    waEl.href = WA_NUMBER + '?text=' + encodeURIComponent(vpnMsg);
+    waEl.dataset.price = opt.price;
+    waEl.dataset.label = opt.label;
   }
   // Style boutons
   document.querySelectorAll(`#pcard-${pid} .vpn-opt-btn`).forEach((b,i) => {
