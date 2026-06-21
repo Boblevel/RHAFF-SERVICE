@@ -1786,10 +1786,13 @@ footer{
 const SB_URL = 'https://pqbmjuyphmevgwzzvdbj.supabase.co';
 const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBxYm1qdXlwaG1ldmd3enp2ZGJqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc2NjQ1MTcsImV4cCI6MjA5MzI0MDUxN30.Fl9qRclu2GCgQoZ9TIYvwMxnj4bXFWBQMAbZ5SM_vVM';
 const WA_NUMBER = 'https://wa.me/22674278850';
-const PAYMENT_API_URL = 'https://pay.rhaffservice.shop/api/create-payment';
+const LOMOPAY_PUBLIC_KEY = 'pk_live_7df276b9cf87b7c2ec442986e93fa9cf';
+const LOMOPAY_SECRET_KEY = 'sk_live_aad10c5e1ef1f28456dd07f6403c00e665fc21149c9ba65c';
+const LOMOPAY_API_URL    = 'https://lomopay.net/api/v1/payments.php';
+const SITE_URL           = 'https://rhaffservice.shop';
 
 /* ─────────────────────────────────────────
-   PAIEMENT LOMOPAY
+   PAIEMENT LOMOPAY — appel direct API (doc officielle)
 ─────────────────────────────────────────── */
 async function payWithLomoPay(productName, amount, btnEl) {
   if (btnEl) {
@@ -1799,23 +1802,36 @@ async function payWithLomoPay(productName, amount, btnEl) {
   }
   try {
     const ref = 'RHAFF-' + Date.now();
-    const resp = await fetch(PAYMENT_API_URL, {
+    const returnParams = new URLSearchParams({
+      ref: ref,
+      desc: productName,
+      amount: amount
+    });
+    const returnUrl = SITE_URL + '/merci.html?' + returnParams.toString();
+
+    const resp = await fetch(LOMOPAY_API_URL, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'X-Public-Key': LOMOPAY_PUBLIC_KEY,
+        'X-Secret-Key': LOMOPAY_SECRET_KEY,
+        'Content-Type': 'application/json'
+      },
       body: JSON.stringify({
         amount: amount,
+        currency: 'XOF',
         description: productName,
-        external_reference: ref
+        external_reference: ref,
+        return_url: returnUrl
       })
     });
     const data = await resp.json();
-    if (data.success && data.checkout_url) {
-      window.location.href = data.checkout_url;
+    if (data.success && data.data && data.data.checkout_url) {
+      window.location.href = data.data.checkout_url;
     } else {
-      showToast(data.error || 'Erreur lors de la création du paiement', 'error');
+      showToast((data.message || data.error || 'Erreur lors de la création du paiement'), 'error');
     }
   } catch (e) {
-    showToast('Impossible de contacter le serveur de paiement', 'error');
+    showToast('Impossible de contacter LomoPay', 'error');
   } finally {
     if (btnEl) {
       btnEl.disabled = false;
