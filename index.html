@@ -1405,6 +1405,39 @@ footer{
 <body>
 
 <!-- ═══════════════════════════════
+     OVERLAY CONFIRMATION PAIEMENT (retour LomoPay)
+════════════════════════════════ -->
+<div id="paymentSuccessOverlay" style="display:none;position:fixed;inset:0;z-index:99999;
+  background:linear-gradient(135deg,#0a0a0f,#1a0a1f);
+  display:none;align-items:center;justify-content:center;padding:20px;">
+  <div style="background:#15151f;border:1px solid rgba(124,58,237,.25);border-radius:20px;
+    padding:40px 28px;max-width:420px;width:100%;text-align:center;
+    box-shadow:0 20px 60px rgba(0,0,0,.5);">
+    <div style="width:72px;height:72px;background:linear-gradient(135deg,#1a73e8,#0d47a1);
+      border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 20px;
+      box-shadow:0 8px 24px rgba(26,115,232,.4);">
+      <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="20 6 9 17 4 12"/>
+      </svg>
+    </div>
+    <h1 style="color:#fff;font-size:22px;margin-bottom:10px;font-family:var(--font-h)">Paiement réussi !</h1>
+    <p id="paySuccessDesc" style="color:#a0a0b0;font-size:14px;line-height:1.6;margin-bottom:6px">Merci pour votre achat.</p>
+    <div id="paySuccessAmount" style="color:#fff;font-size:28px;font-weight:800;margin:18px 0">—</div>
+    <a id="paySuccessBtnWA" href="#" style="display:inline-flex;align-items:center;gap:8px;
+      justify-content:center;width:100%;margin-top:24px;padding:16px;
+      background:linear-gradient(135deg,#1a73e8,#0d47a1);color:#fff;border:none;border-radius:13px;
+      font-weight:800;font-size:15px;letter-spacing:.5px;text-transform:uppercase;
+      text-decoration:none;box-shadow:0 6px 22px rgba(26,115,232,.4)">
+      💬 Continuer sur WhatsApp
+    </a>
+    <div style="width:18px;height:18px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;
+      border-radius:50%;animation:spin .8s linear infinite;margin:18px auto 0"></div>
+    <p style="margin-top:16px;font-size:12px;color:#6a6a78">Vous allez être redirigé automatiquement vers WhatsApp dans quelques secondes…</p>
+  </div>
+</div>
+<style>@keyframes spin{to{transform:rotate(360deg);}}</style>
+
+<!-- ═══════════════════════════════
      CANVAS PARTICULES
 ════════════════════════════════ -->
 <canvas id="particles-canvas"></canvas>
@@ -1824,6 +1857,32 @@ async function payWithLomoPay(productName, amount, btnEl) {
   }
 }
 
+function checkPaymentReturn() {
+  const params = new URLSearchParams(window.location.search);
+  if (!params.has('ref')) return;
+
+  const ref    = params.get('ref')    || '';
+  const desc   = params.get('desc')   || 'votre commande';
+  const amount = params.get('amount') || '';
+
+  document.getElementById('paySuccessDesc').textContent   = desc;
+  document.getElementById('paySuccessAmount').textContent = amount ? amount + ' XOF' : '';
+
+  const msg = '✅ *PAIEMENT CONFIRMÉ*\n\n' +
+              '🛒 Produit : ' + desc + '\n' +
+              '💰 Montant payé : ' + amount + ' XOF\n' +
+              (ref ? '🔖 Référence : ' + ref + '\n' : '') +
+              '\nBonjour, je viens de payer avec succès. Merci de me livrer mon produit 🙏';
+
+  const waUrl = WA_NUMBER + '?text=' + encodeURIComponent(msg);
+  document.getElementById('paySuccessBtnWA').href = waUrl;
+
+  const overlay = document.getElementById('paymentSuccessOverlay');
+  overlay.style.display = 'flex';
+
+  setTimeout(() => { window.location.href = waUrl; }, 3000);
+}
+
 function payVpn(btnEl) {
   const pname = btnEl.dataset.pname + ' (' + btnEl.dataset.label + ')';
   const price = Number(btnEl.dataset.price);
@@ -2223,6 +2282,7 @@ function renderProducts() {
       <div class="pcard-top">
         <div class="pcard-top-bg" style="background:${p.grad}"></div>
         <img class="pcard-img loaded" src="product-${p.id}.png"
+             loading="lazy" decoding="async"
              onerror="this.style.display='none'"
              alt="${p.name}"/>
       </div>
@@ -2267,6 +2327,7 @@ function renderProducts() {
       <div class="pcard-top">
         <div class="pcard-top-bg" style="background:${p.grad}"></div>
         <img class="pcard-img loaded" src="product-${p.id}.png"
+             loading="lazy" decoding="async"
              onerror="this.style.display='none'"
              alt="${p.name}"/>
       </div>
@@ -3036,6 +3097,7 @@ function submitReview(e){
    INIT
 ─────────────────────────────────────────── */
 document.addEventListener('DOMContentLoaded', () => {
+  checkPaymentReturn();
   renderProducts();
   initSB();
   initParticles();
