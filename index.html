@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>Mr RHAFF SERVICE — Boutique Digitale Premium</title>
 <meta name="description" content="Mr RHAFF SERVICE — Boutique digitale premium : PayPal, Netflix, TikTok, VPN, ChatGPT. Livraison rapide, prix accessibles en Afrique."/>
+<link rel="preload" href="logo.png" as="image" fetchpriority="high"/>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
 <link href="https://fonts.googleapis.com/css2?family=Clash+Display:wght@400;500;600;700&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
@@ -103,9 +104,11 @@ header{
 .logo-img-box img{
   width:100%;height:100%;object-fit:cover;
   position:absolute;inset:0;
-  display:none;border-radius:50%;
+  display:block;border-radius:50%;
 }
-.logo-img-box img.loaded{display:block;}
+.logo-img-box .logo-fallback{display:none;}
+.logo-img-box img.load-error ~ .logo-fallback{display:block;}
+.logo-img-box img.load-error{display:none;}
 
 /* Nom logo structuré */
 .logo-name-wrap{
@@ -1244,6 +1247,29 @@ footer{
 }
 .db-support-btn:hover{background:rgba(37,211,102,.2);}
 
+/* ── GRILLE STATS COMPTE (commandes / panier / historique) ── */
+.db-stats-grid{
+  display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px;margin-bottom:16px;
+}
+.db-stat-card{
+  background:var(--bg3);border:1.5px solid var(--border2);
+  border-radius:13px;padding:12px 6px;text-align:center;
+  cursor:pointer;transition:all .2s;
+}
+.db-stat-card:hover{border-color:var(--violet);background:var(--violet-dim);}
+.db-stat-icon{font-size:18px;margin-bottom:4px;}
+.db-stat-value{font-family:var(--font-h);font-weight:800;font-size:17px;color:var(--text);line-height:1;}
+.db-stat-label{font-size:9.5px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.3px;margin-top:4px;}
+.btn-signout-bottom{
+  width:100%;padding:12px;
+  background:rgba(208,20,20,.08);
+  border:1px solid rgba(208,20,20,.2);
+  border-radius:10px;cursor:pointer;
+  font-family:var(--font-h);font-weight:600;font-size:13px;
+  color:var(--red);transition:all .2s;margin-top:16px;
+}
+.btn-signout-bottom:hover{background:rgba(208,20,20,.16);}
+
 /* ── MODALS RECHARGE / RETRAIT ── */
 .db-modal-overlay{
   display:none;position:fixed;inset:0;z-index:99998;
@@ -1526,10 +1552,9 @@ footer{
   <a href="#" class="logo-wrap">
     <div class="logo-img-box">
       <img id="logo-img" src="logo.png"
-           onload="this.classList.add('loaded')"
-           onerror="this.style.display='none'"
+           onerror="this.classList.add('load-error')"
            alt="Logo Mr RHAFF SERVICE"/>
-      RS
+      <span class="logo-fallback">RS</span>
     </div>
     <div class="logo-name-wrap">
       <span class="logo-name-main">Mr RHAFF</span>
@@ -1603,7 +1628,6 @@ footer{
           <div class="user-av" id="userAvatar">U</div>
           <div class="user-name-d" id="userName">—</div>
           <div class="user-email-d" id="userEmail">—</div>
-          <button class="btn-signout" onclick="signOut()">🚪 Se déconnecter</button>
         </div>
 
         <!-- Solde -->
@@ -1611,6 +1635,25 @@ footer{
           <div class="db-wallet-label">💰 Solde disponible</div>
           <div class="db-wallet-amount" id="dbBalance">—</div>
           <div class="db-wallet-currency">XOF</div>
+        </div>
+
+        <!-- Tableau récapitulatif : commandes / panier / historique -->
+        <div class="db-stats-grid">
+          <div class="db-stat-card" onclick="switchDrawerTab('cart')">
+            <div class="db-stat-icon">📦</div>
+            <div class="db-stat-value" id="dbOrdersCount">0</div>
+            <div class="db-stat-label">Commandes</div>
+          </div>
+          <div class="db-stat-card" onclick="switchDrawerTab('cart')">
+            <div class="db-stat-icon">🛒</div>
+            <div class="db-stat-value" id="dbCartCount">0</div>
+            <div class="db-stat-label">Panier</div>
+          </div>
+          <div class="db-stat-card" onclick="document.getElementById('ordersList').scrollIntoView({behavior:'smooth'})">
+            <div class="db-stat-icon">🕓</div>
+            <div class="db-stat-value" id="dbHistoryCount">0</div>
+            <div class="db-stat-label">Historique</div>
+          </div>
         </div>
 
         <!-- Actions rapides -->
@@ -1636,6 +1679,9 @@ footer{
           <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
           Contacter le support
         </a>
+
+        <!-- Déconnexion -->
+        <button class="btn-signout-bottom" onclick="signOut()">🚪 Se déconnecter</button>
 
       </div>
 
@@ -2272,7 +2318,11 @@ const PRODUCTS = [
     desc:'Déploiement de Bot WhatsApp professionnel avec formation complète incluse. Automatisez vos messages, configurez des réponses automatiques et faites des envois en masse. Idéal pour entrepreneurs et PME.',
     grad:'linear-gradient(135deg,#25d366,#128c7e)',
     tags:['🤖 Automatisation','📖 Formation incluse'],
-    wa:'Bonjour, je veux commander DEPLOYEMENT BOT WHATSAPP (1000 XOF)'
+    vpnOptions:[
+      {label:'1 mois', price:1000, wa:'Bonjour, je veux commander DEPLOYEMENT BOT WHATSAPP — 1 mois (1000 XOF)'},
+      {label:'2 mois', price:2000, wa:'Bonjour, je veux commander DEPLOYEMENT BOT WHATSAPP — 2 mois (2000 XOF)'},
+      {label:'3 mois', price:3000, wa:'Bonjour, je veux commander DEPLOYEMENT BOT WHATSAPP — 3 mois (3000 XOF)'}
+    ]
   },
   {
     id:'numero', emoji:'📞', name:'NUMÉRO VIRTUEL ILLIMITÉ',
@@ -2498,6 +2548,10 @@ function updateCartUI() {
     el.textContent = count;
     el.classList.toggle('show', count > 0);
   });
+
+  // Compteur panier dans le tableau du compte
+  const cartCountEl = document.getElementById('dbCartCount');
+  if(cartCountEl) cartCountEl.textContent = count;
 
   // Corps panier dans le drawer
   const itemsDiv = document.getElementById('cartItems');
@@ -2850,8 +2904,13 @@ async function loadOrders(){
 
     if(!data || data.length === 0){
       list.innerHTML = '<div style="text-align:center;padding:18px;color:var(--muted);font-size:13px">Aucune commande pour le moment.</div>';
+      const oc0 = document.getElementById('dbOrdersCount'); if(oc0) oc0.textContent = '0';
+      const hc0 = document.getElementById('dbHistoryCount'); if(hc0) hc0.textContent = '0';
       return;
     }
+
+    const ocEl = document.getElementById('dbOrdersCount'); if(ocEl) ocEl.textContent = data.length;
+    const hcEl = document.getElementById('dbHistoryCount'); if(hcEl) hcEl.textContent = data.length;
 
     list.innerHTML = data.map(o => {
       const date = o.created_at ? new Date(o.created_at).toLocaleDateString('fr-FR', {day:'2-digit',month:'2-digit',year:'numeric'}) : '';
