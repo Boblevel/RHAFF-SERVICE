@@ -2295,11 +2295,16 @@ const PRODUCTS = [
   {
     id:'boost', emoji:'📈', name:'BOOSTAGE RÉSEAUX SOCIAUX',
     price:2000, cat:'social', badge:null,
-    short:'Abonnés garantis sur vos réseaux sociaux.',
-    desc:'Boostez votre présence sur Instagram, Facebook, TikTok et YouTube avec des abonnés réels et garantis. Livraison progressive et naturelle, aucun risque de bannissement.',
+    short:'Boostez vos abonnés, likes, vues et commentaires sur tous vos réseaux.',
+    desc:'Boostez votre présence sur Instagram, Facebook, TikTok et YouTube : abonnés, likes, vues et commentaires. Livraison progressive et naturelle, aucun risque de bannissement. Tarifs à partir de 2000 XOF pour 1000 abonnés, 1500 XOF pour 1000 likes et 500 XOF pour 1000 vues. Commentaires disponibles sur devis, nous contacter.',
     grad:'linear-gradient(135deg,#f7971e,#ffd200)',
     tags:['📱 Multi-plateformes','✅ Garantis'],
-    wa:'Bonjour, je veux commander BOOSTAGE RESEAUX SOCIAUX (2000 XOF)'
+    vpnOptions:[
+      {label:'1000 Abonnés', price:2000, wa:'Bonjour, je veux commander BOOSTAGE RÉSEAUX SOCIAUX — 1000 Abonnés à 2000 XOF'},
+      {label:'1000 Likes',   price:1500, wa:'Bonjour, je veux commander BOOSTAGE RÉSEAUX SOCIAUX — 1000 Likes à 1500 XOF'},
+      {label:'1000 Vues',    price:500,  wa:'Bonjour, je veux commander BOOSTAGE RÉSEAUX SOCIAUX — 1000 Vues à 500 XOF'}
+    ],
+    wa:'Bonjour, je veux commander BOOSTAGE RÉSEAUX SOCIAUX'
   },
   {
     id:'netflix', emoji:'🎬', name:'APPLICATION NETFLIX CRACKER',
@@ -2369,7 +2374,7 @@ const PRODUCTS = [
     wa:'Bonjour, je veux commander BLOQUEUR DE PUBLICITES (1000 XOF)'
   },
   {
-    id:'v2ray', emoji:'🔒', name:'APPLICATION D\'ACCÈS DES COMPTES VLESS, VMESS, ET TROJAN ILLIMITÉ',
+    id:'v2ray', emoji:'🔒', name:'APPLICATION POUR AVOIR DES COMPTES VLESS, VMESS, ET TROJAN ILLIMITÉ',
     price:3500, cat:'vpn', badge:'vpn',
     short:'Comptes VLESS/VMess/Trojan illimités, navigation ultra-sécurisée.',
     desc:'Comptes VLESS, VMess et Trojan illimités pour une navigation ultra-sécurisée et anonyme. Contournez toutes les restrictions géographiques avec les protocoles VPN les plus avancés du marché.',
