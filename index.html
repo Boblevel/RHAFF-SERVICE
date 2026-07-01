@@ -1208,6 +1208,82 @@ footer{
   color:var(--red);transition:all .2s;margin-top:12px;
 }
 .btn-signout:hover{background:rgba(208,20,20,.16);}
+
+/* ── TABLEAU DE BORD CLIENT ── */
+.db-wallet{
+  background:linear-gradient(135deg,#1a73e8,#0d47a1);
+  border-radius:16px;padding:20px;margin-bottom:16px;
+  text-align:center;position:relative;overflow:hidden;
+}
+.db-wallet::before{
+  content:'';position:absolute;top:-30px;right:-30px;
+  width:120px;height:120px;border-radius:50%;
+  background:rgba(255,255,255,.07);
+}
+.db-wallet-label{font-size:12px;color:rgba(255,255,255,.75);font-weight:600;letter-spacing:.5px;text-transform:uppercase;margin-bottom:6px;}
+.db-wallet-amount{font-size:32px;font-weight:800;color:#fff;line-height:1.1;}
+.db-wallet-currency{font-size:14px;color:rgba(255,255,255,.7);margin-top:2px;}
+.db-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:16px;}
+.db-btn{
+  display:flex;flex-direction:column;align-items:center;gap:5px;
+  padding:13px 8px;border-radius:13px;border:1.5px solid var(--border2);
+  background:var(--bg3);cursor:pointer;transition:all .2s;
+  font-family:var(--font-h);font-size:11px;font-weight:700;
+  color:var(--text);text-transform:uppercase;letter-spacing:.3px;
+}
+.db-btn:hover{border-color:var(--violet);background:var(--violet-dim);}
+.db-btn svg,.db-btn span.icon{font-size:20px;}
+.db-section-title{font-size:12px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px;}
+.db-support-btn{
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  width:100%;padding:13px;border-radius:12px;
+  background:rgba(37,211,102,.1);border:1.5px solid rgba(37,211,102,.25);
+  color:#25d366;font-family:var(--font-h);font-weight:700;font-size:13px;
+  cursor:pointer;text-decoration:none;margin-top:16px;
+  transition:all .2s;
+}
+.db-support-btn:hover{background:rgba(37,211,102,.2);}
+
+/* ── MODALS RECHARGE / RETRAIT ── */
+.db-modal-overlay{
+  display:none;position:fixed;inset:0;z-index:99998;
+  background:rgba(0,0,0,.7);backdrop-filter:blur(4px);
+  align-items:flex-end;justify-content:center;
+}
+.db-modal-overlay.open{display:flex;}
+.db-modal{
+  background:var(--bg2);border:1px solid var(--border2);
+  border-radius:22px 22px 0 0;padding:28px 22px 36px;
+  width:100%;max-width:480px;
+  animation:slideUp .25s ease;
+}
+@keyframes slideUp{from{transform:translateY(40px);opacity:0}to{transform:translateY(0);opacity:1}}
+.db-modal-title{font-size:17px;font-weight:800;color:var(--text);margin-bottom:6px;}
+.db-modal-sub{font-size:13px;color:var(--muted);margin-bottom:20px;}
+.db-modal-input{
+  width:100%;padding:14px 16px;border-radius:11px;
+  border:1.5px solid var(--border2);background:var(--bg3);
+  color:var(--text);font-size:18px;font-weight:700;font-family:var(--font-h);
+  text-align:center;outline:none;margin-bottom:14px;
+}
+.db-modal-input:focus{border-color:var(--violet);}
+.db-modal-warning{
+  background:rgba(251,146,60,.1);border:1px solid rgba(251,146,60,.3);
+  border-radius:10px;padding:12px;font-size:12px;color:#f97316;
+  margin-bottom:14px;line-height:1.5;
+}
+.db-modal-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.db-modal-cancel{
+  padding:13px;border-radius:11px;border:1.5px solid var(--border2);
+  background:transparent;color:var(--muted);font-family:var(--font-h);
+  font-weight:700;font-size:13px;cursor:pointer;
+}
+.db-modal-confirm{
+  padding:13px;border-radius:11px;border:none;
+  background:linear-gradient(135deg,#1a73e8,#0d47a1);
+  color:#fff;font-family:var(--font-h);font-weight:700;
+  font-size:13px;cursor:pointer;box-shadow:0 4px 14px rgba(26,115,232,.4);
+}
 .drawer-head{
   padding:24px 22px 20px;
   border-bottom:1px solid var(--border2);
@@ -1521,6 +1597,8 @@ footer{
     <div id="drawer-auth" style="display:none">
       <!-- Connecté -->
       <div id="auth-loggedin" style="display:none">
+
+        <!-- Profil -->
         <div class="user-profile-card">
           <div class="user-av" id="userAvatar">U</div>
           <div class="user-name-d" id="userName">—</div>
@@ -1528,20 +1606,70 @@ footer{
           <button class="btn-signout" onclick="signOut()">🚪 Se déconnecter</button>
         </div>
 
-        <div style="margin-top:18px">
-          <div style="font-weight:700;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px">
-            📦 Mes commandes
-          </div>
-          <div id="ordersList" style="display:flex;flex-direction:column;gap:9px;max-height:260px;overflow-y:auto">
-            <div style="text-align:center;padding:18px;color:var(--muted);font-size:13px">Chargement...</div>
-          </div>
+        <!-- Solde -->
+        <div class="db-wallet">
+          <div class="db-wallet-label">💰 Solde disponible</div>
+          <div class="db-wallet-amount" id="dbBalance">—</div>
+          <div class="db-wallet-currency">XOF</div>
         </div>
 
-        <a href="https://chat.whatsapp.com/KRq0cLgAsLZ2voIHRq4A3F"
-           target="_blank" class="btn-order" style="text-decoration:none;margin-top:16px">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
-          Rejoindre la communauté
+        <!-- Actions rapides -->
+        <div class="db-actions">
+          <button class="db-btn" onclick="openRechargeModal()">
+            <span style="font-size:22px">⬆️</span>
+            <span>Recharger</span>
+          </button>
+          <button class="db-btn" onclick="openWithdrawModal()">
+            <span style="font-size:22px">⬇️</span>
+            <span>Retirer</span>
+          </button>
+        </div>
+
+        <!-- Mes commandes -->
+        <div class="db-section-title">📦 Mes commandes</div>
+        <div id="ordersList" style="display:flex;flex-direction:column;gap:9px;max-height:220px;overflow-y:auto">
+          <div style="text-align:center;padding:18px;color:var(--muted);font-size:13px">Chargement...</div>
+        </div>
+
+        <!-- Bouton support -->
+        <a id="dbSupportBtn" href="#" target="_blank" class="db-support-btn">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
+          Contacter le support
         </a>
+
+      </div>
+
+      <!-- ── MODAL RECHARGE ── -->
+      <div class="db-modal-overlay" id="modalRecharge">
+        <div class="db-modal">
+          <div class="db-modal-title">⬆️ Recharger mon solde</div>
+          <div class="db-modal-sub">Minimum : <strong>1 000 XOF</strong> — Paiement Mobile Money sécurisé</div>
+          <input class="db-modal-input" id="rechargeAmount" type="number" min="1000" placeholder="Ex: 5000"/>
+          <div class="db-modal-btns">
+            <button class="db-modal-cancel" onclick="closeRechargeModal()">Annuler</button>
+            <button class="db-modal-confirm" onclick="confirmRecharge()">💳 Payer</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── MODAL RETRAIT ── -->
+      <div class="db-modal-overlay" id="modalWithdraw">
+        <div class="db-modal">
+          <div class="db-modal-title">⬇️ Retirer des fonds</div>
+          <div class="db-modal-sub">Entrez le montant à retirer</div>
+          <input class="db-modal-input" id="withdrawAmount" type="number" min="500" placeholder="Ex: 3000"/>
+          <div class="db-modal-warning" id="withdrawWarning" style="display:none">
+            ⚠️ <strong>Attention !</strong> En confirmant, votre solde sera immédiatement diminué du montant indiqué. Cette action est irréversible — vous serez ensuite redirigé vers WhatsApp pour finaliser votre demande de retrait.
+          </div>
+          <div class="db-modal-btns" id="withdrawBtns1">
+            <button class="db-modal-cancel" onclick="closeWithdrawModal()">Annuler</button>
+            <button class="db-modal-confirm" onclick="showWithdrawWarning()">Continuer</button>
+          </div>
+          <div id="withdrawBtns2" style="display:none;gap:10px;grid-template-columns:1fr 1fr">
+            <button class="db-modal-cancel" onclick="closeWithdrawModal()">Annuler</button>
+            <button class="db-modal-confirm" style="background:linear-gradient(135deg,#dc2626,#991b1b)" onclick="confirmWithdraw()">✅ Confirmer</button>
+          </div>
+        </div>
       </div>
 
       <!-- Non connecté -->
@@ -1724,29 +1852,29 @@ footer{
             <label class="cf-label">Service acheté</label>
             <select class="cf-input" id="rv-service">
               <option value="">Choisir un service...</option>
-              <option>VPN PREMIUM</option>
+              <option>CONNEXION ILLIMITÉ 🇧🇫🇳🇪🇹🇬🇮🇪</option>
               <option>VPS VIERGE</option>
-              <option>IA TOOLS PRO</option>
-              <option>FACEBOOK CRACKER</option>
+              <option>ABONNEMENT NETFLIX, CLAUDE PRO, CHATGPT PLUS, SUPERGROQ, CLÉ WINDOWS 10, 11 À VIE</option>
+              <option>APPLICATION FACEBOOK CRACKER</option>
               <option>DARK GPT</option>
               <option>FORMATION BOT TELEGRAM</option>
               <option>MODIFICATEUR D'APPLICATIONS</option>
-              <option>FORMATION BOOSTAGE SOCIAL</option>
+              <option>FORMATION BOOSTAGE DE COMPTE</option>
               <option>PAYPAL PROFESSIONNEL</option>
-              <option>TIKTOK MONÉTISABLE</option>
-              <option>BOT WHATSAPP</option>
-              <option>NUMÉRO ÉTRANGER</option>
-              <option>FORMATION CYBERSÉCURITÉ</option>
+              <option>MONÉTISATION DE COMPTE SOCIAL</option>
+              <option>DEPLOYEMENT BOT WHATSAPP</option>
+              <option>NUMÉRO VIRTUEL ILLIMITÉ</option>
+              <option>FORMATION HACKING</option>
               <option>BOOSTAGE RÉSEAUX SOCIAUX</option>
               <option>NETFLIX PREMIUM</option>
               <option>CHATGPT PRO</option>
-              <option>FORMATION VPN/VPS</option>
-              <option>IPTV ILLIMITÉ</option>
-              <option>FORMATION SITE WEB</option>
+              <option>FORMATION VPN ET VPS</option>
+              <option>INSTALLATION IPTV ILLIMITÉ</option>
+              <option>FORMATION CRÉATION SITE WEB PRO</option>
               <option>TELEGRAM PREMIUM</option>
               <option>BLOQUEUR DE PUBLICITÉS</option>
-              <option>V2RAY / TROJAN VPN</option>
-              <option>COMPTE VPN REVENDEUR</option>
+              <option>APP POUR ACCESS DES COMPTES V2RAY, TROJAN</option>
+              <option>COMPTE REVENDEUR SLOWDNS</option>
             </select>
           </div>
         </div>
@@ -1899,6 +2027,18 @@ async function checkPaymentReturn() {
     }
   }
 
+  // Si c'est une recharge solde, créditer automatiquement
+  if (sb && currentUser && desc.toLowerCase().includes('recharge solde')) {
+    try {
+      const current = await getBalance();
+      await sb.from('wallets').upsert({
+        user_id: currentUser.id,
+        balance: current + Number(amount)
+      });
+      await loadBalance();
+    } catch (e) { console.warn('Erreur crédit solde:', e); }
+  }
+
   const msg = '✅ *PAIEMENT CONFIRMÉ*\n\n' +
               '🛒 Produit : ' + desc + '\n' +
               '💰 Montant payé : ' + amount + ' XOF\n' +
@@ -1913,6 +2053,125 @@ async function checkPaymentReturn() {
 
   setTimeout(() => { window.location.href = waUrl; }, 3000);
 }
+
+/* ─────────────────────────────────────────
+   TABLEAU DE BORD CLIENT — SOLDE, RECHARGE, RETRAIT
+─────────────────────────────────────────── */
+
+async function loadBalance() {
+  const el = document.getElementById('dbBalance');
+  if (!el || !sb || !currentUser) return;
+  try {
+    const { data } = await sb.from('wallets')
+      .select('balance')
+      .eq('user_id', currentUser.id)
+      .single();
+    el.textContent = data ? Number(data.balance).toLocaleString('fr-FR') : '0';
+  } catch (e) {
+    el.textContent = '0';
+  }
+}
+
+async function getBalance() {
+  if (!sb || !currentUser) return 0;
+  try {
+    const { data } = await sb.from('wallets').select('balance').eq('user_id', currentUser.id).single();
+    return data ? Number(data.balance) : 0;
+  } catch (e) { return 0; }
+}
+
+async function deductBalance(amount) {
+  if (!sb || !currentUser) return false;
+  try {
+    const current = await getBalance();
+    if (current < amount) return false;
+    await sb.from('wallets').upsert({ user_id: currentUser.id, balance: current - amount });
+    return true;
+  } catch (e) { return false; }
+}
+
+function updateSupportLink() {
+  const btn = document.getElementById('dbSupportBtn');
+  if (!btn || !currentUser) return;
+  const name = currentUser.user_metadata?.full_name || currentUser.email || 'Client';
+  const msg  = '👋 Bonjour, je souhaite contacter le support.\n\n' +
+               '👤 Nom : ' + name + '\n' +
+               '📧 Email : ' + (currentUser.email || '—') + '\n\n' +
+               '📝 Mon problème :';
+  btn.href = WA_NUMBER + '?text=' + encodeURIComponent(msg);
+}
+
+// ── Recharge ──
+function openRechargeModal() {
+  document.getElementById('rechargeAmount').value = '';
+  document.getElementById('modalRecharge').classList.add('open');
+}
+function closeRechargeModal() {
+  document.getElementById('modalRecharge').classList.remove('open');
+}
+
+async function confirmRecharge() {
+  const amount = Number(document.getElementById('rechargeAmount').value);
+  if (!amount || amount < 1000) {
+    showToast('Montant minimum : 1 000 XOF', 'error');
+    return;
+  }
+  closeRechargeModal();
+  await payWithLomoPay('Recharge solde RHAFF SERVICE', amount, null);
+}
+
+// ── Retrait ──
+function openWithdrawModal() {
+  document.getElementById('withdrawAmount').value = '';
+  document.getElementById('withdrawWarning').style.display  = 'none';
+  document.getElementById('withdrawBtns1').style.display    = 'grid';
+  document.getElementById('withdrawBtns2').style.display    = 'none';
+  document.getElementById('modalWithdraw').classList.add('open');
+}
+function closeWithdrawModal() {
+  document.getElementById('modalWithdraw').classList.remove('open');
+}
+
+function showWithdrawWarning() {
+  const amount = Number(document.getElementById('withdrawAmount').value);
+  if (!amount || amount < 500) {
+    showToast('Montant minimum : 500 XOF', 'error');
+    return;
+  }
+  document.getElementById('withdrawWarning').style.display = 'block';
+  document.getElementById('withdrawBtns1').style.display   = 'none';
+  document.getElementById('withdrawBtns2').style.display   = 'grid';
+}
+
+async function confirmWithdraw() {
+  const amount = Number(document.getElementById('withdrawAmount').value);
+  if (!amount || amount < 500) return;
+
+  const ok = await deductBalance(amount);
+  if (!ok) {
+    showToast('Solde insuffisant', 'error');
+    closeWithdrawModal();
+    return;
+  }
+
+  await loadBalance(); // rafraîchir l'affichage du solde immédiatement
+  closeWithdrawModal();
+
+  const name = currentUser.user_metadata?.full_name || currentUser.email || 'Client';
+  const msg  = '💸 *DEMANDE DE RETRAIT — Mr RHAFF SERVICE*\n\n' +
+               '👤 Client : ' + name + '\n' +
+               '📧 Email : ' + (currentUser.email || '—') + '\n' +
+               '💰 Montant : ' + amount.toLocaleString('fr-FR') + ' XOF\n\n' +
+               'Merci de confirmer et de procéder au paiement. 🙏';
+
+  window.open(WA_NUMBER + '?text=' + encodeURIComponent(msg), '_blank');
+}
+
+// Fermer les modals en cliquant sur l'overlay
+document.addEventListener('click', function(e) {
+  if (e.target.id === 'modalRecharge') closeRechargeModal();
+  if (e.target.id === 'modalWithdraw') closeWithdrawModal();
+});
 
 function payVpn(btnEl) {
   const pname = btnEl.dataset.pname + ' (' + btnEl.dataset.label + ')';
@@ -1929,28 +2188,28 @@ let currentUser = null;
 const PRODUCTS = [
   /* ── VPN SERVICE PREMIUM (avec sélecteur d'abonnement) ── */
   {
-    id:'vpn-premium', emoji:'🛡️', name:'VPN PREMIUM',
+    id:'vpn-premium', emoji:'🛡️', name:'CONNEXION ILLIMITÉ 🇧🇫🇳🇪🇹🇬🇮🇪',
     price:700, cat:'vpn', badge:'vpn',
     short:'Connexion premium illimitée Orange, Moov-Africa, MTN.',
     desc:'Service VPN Premium haute performance via Orange, Moov-Africa, MTN sur les pays 🇧🇫 🇹🇬 🇳🇪 🇨🇲 🇨🇩. Compatible Dark Tunnel, NPV Tunnel, HTTP Custom, SSH Custom, Netmod.',
     grad:'linear-gradient(135deg,#d01414,#7c3aed)',
     tags:['Premium haute vitesse','🇧🇫 🇹🇬 🇳🇪 🇨🇲 🇨🇩','Dark Tunnel • NPV'],
     vpnOptions:[
-      {label:'1 Semaine', price:700,  wa:'Bonjour, je veux commander VPN PREMIUM 1 Semaine à 700 XOF'},
-      {label:'2 Semaines',price:1000, wa:'Bonjour, je veux commander VPN PREMIUM 2 Semaines à 1000 XOF'},
-      {label:'1 Mois',    price:1500, wa:'Bonjour, je veux commander VPN PREMIUM 1 Mois à 1500 XOF'}
+      {label:'1 Semaine', price:700,  wa:'Bonjour, je veux commander CONNEXION ILLIMITÉ 1 Semaine à 700 XOF'},
+      {label:'2 Semaines',price:1000, wa:'Bonjour, je veux commander CONNEXION ILLIMITÉ 2 Semaines à 1000 XOF'},
+      {label:'1 Mois',    price:1500, wa:'Bonjour, je veux commander CONNEXION ILLIMITÉ 1 Mois à 1500 XOF'}
     ],
-    wa:'Bonjour, je veux commander VPN PREMIUM'
+    wa:'Bonjour, je veux commander CONNEXION ILLIMITÉ'
   },
   /* ── NOUVEAUX SERVICES ── */
   {
-    id:'facebook-cracker', emoji:'📘', name:'FACEBOOK CRACKER',
+    id:'facebook-cracker', emoji:'📘', name:'APPLICATION FACEBOOK CRACKER',
     price:2000, cat:'ia', badge:'new',
     short:'Voir les photos et vidéos Facebook gratuitement avec Orange.',
     desc:'Application Facebook Cracker à 2000 FCFA. Accédez aux photos et vidéos Facebook gratuitement via le réseau Orange. Simple, rapide et efficace.',
     grad:'linear-gradient(135deg,#1877f2,#0d5abf)',
     tags:['Réseau Orange','Photos & Vidéos','Accès gratuit'],
-    wa:'Bonjour, je veux commander FACEBOOK CRACKER à 2000 XOF'
+    wa:'Bonjour, je veux commander APPLICATION FACEBOOK CRACKER à 2000 XOF'
   },
   {
     id:'dark-gpt', emoji:'🤖', name:'DARK GPT',
@@ -1980,58 +2239,58 @@ const PRODUCTS = [
     wa:'Bonjour, je veux commander MODIFICATEUR D\'APPLICATIONS à 4000 XOF'
   },
   {
-    id:'boost-social-form', emoji:'📊', name:'FORMATION BOOSTAGE SOCIAL',
-    price:19000, cat:'formation', badge:'form',
+    id:'boost-social-form', emoji:'📊', name:'FORMATION BOOSTAGE DE COMPTE',
+    price:20000, cat:'formation', badge:'form',
     short:'Formation complète stratégie de boostage sur les réseaux sociaux.',
-    desc:'Formation Boostage Social à 19000 FCFA. Maîtrisez toutes les stratégies de croissance sur Instagram, Facebook, TikTok et YouTube. Techniques avancées d\'acquisition d\'audience et de monétisation.',
+    desc:'Formation Boostage de Compte à 20000 FCFA. Maîtrisez toutes les stratégies de croissance sur Instagram, Facebook, TikTok et YouTube. Techniques avancées d\'acquisition d\'audience et de monétisation.',
     grad:'linear-gradient(135deg,#f59e0b,#d97706)',
     tags:['Instagram • TikTok • FB','Stratégies avancées','Monétisation'],
-    wa:'Bonjour, je veux commander FORMATION BOOSTAGE SOCIAL à 19000 XOF'
+    wa:'Bonjour, je veux commander FORMATION BOOSTAGE DE COMPTE à 20000 XOF'
   },
   {
     id:'paypal', emoji:'💼', name:'PAYPAL PROFESSIONNEL',
-    price:3500, cat:'comptes', badge:'hot',
+    price:4000, cat:'comptes', badge:'hot',
     short:'Compte PayPal vérifié, limites élevées, accepté mondialement.',
     desc:'Compte PayPal professionnel entièrement vérifié avec des limites élevées. Accepté dans 200+ pays pour vos transactions en ligne, e-commerce et paiements internationaux.',
     grad:'linear-gradient(135deg,#003087,#009cde)',
     tags:['✅ Vérifié','🌍 Mondial','⚡ Rapide'],
-    wa:'Bonjour, je veux commander PAYPAL PROFESSIONNEL (3500 XOF)'
+    wa:'Bonjour, je veux commander PAYPAL PROFESSIONNEL (4000 XOF)'
   },
   {
-    id:'tiktok', emoji:'🎵', name:'TIKTOK MONÉTISABLE',
+    id:'tiktok', emoji:'🎵', name:'MONÉTISATION DE COMPTE SOCIAL',
     price:2500, cat:'social', badge:'hot',
     short:'Compte TikTok prêt pour la monétisation, Creator Fund activé.',
     desc:'Compte TikTok prêt pour la monétisation via le Creator Fund. Followers actifs, engagement naturel, idéal pour lancer votre carrière créative sur TikTok.',
     grad:'linear-gradient(135deg,#010101,#69c9d0)',
     tags:['🎬 Creator Fund','👥 Followers actifs'],
-    wa:'Bonjour, je veux commander TIKTOK MONETISABLE (2500 XOF)'
+    wa:'Bonjour, je veux commander MONÉTISATION DE COMPTE SOCIAL (2500 XOF)'
   },
   {
-    id:'whatsapp-bot', emoji:'🤖', name:'BOT WHATSAPP',
-    price:1500, cat:'ia', badge:'new',
+    id:'whatsapp-bot', emoji:'🤖', name:'DEPLOYEMENT BOT WHATSAPP',
+    price:1000, cat:'ia', badge:'new',
     short:'Bot WhatsApp + Formation complète. Automatisez vos messages.',
-    desc:'Bot WhatsApp professionnel avec formation complète incluse. Automatisez vos messages, configurez des réponses automatiques et faites des envois en masse. Idéal pour entrepreneurs et PME.',
+    desc:'Déploiement de Bot WhatsApp professionnel avec formation complète incluse. Automatisez vos messages, configurez des réponses automatiques et faites des envois en masse. Idéal pour entrepreneurs et PME.',
     grad:'linear-gradient(135deg,#25d366,#128c7e)',
     tags:['🤖 Automatisation','📖 Formation incluse'],
-    wa:'Bonjour, je veux commander BOT WHATSAPP (1500 XOF)'
+    wa:'Bonjour, je veux commander DEPLOYEMENT BOT WHATSAPP (1000 XOF)'
   },
   {
-    id:'numero', emoji:'📞', name:'NUMÉRO ÉTRANGER',
+    id:'numero', emoji:'📞', name:'NUMÉRO VIRTUEL ILLIMITÉ',
     price:4000, cat:'comptes', badge:null,
     short:'Numéro étranger 100% anonyme pour communications confidentielles.',
-    desc:'Numéro de téléphone étranger 100% anonyme pour vos communications confidentielles. Compatible WhatsApp, Telegram, Snapchat. Idéal pour créer des comptes ou préserver votre vie privée.',
+    desc:'Numéro de téléphone virtuel illimité et 100% anonyme pour vos communications confidentielles. Compatible WhatsApp, Telegram, Snapchat. Idéal pour créer des comptes ou préserver votre vie privée.',
     grad:'linear-gradient(135deg,#434343,#000)',
     tags:['🔒 Anonyme','📱 Multi-apps','⚡ Livraison immédiate'],
-    wa:'Bonjour, je veux commander NUMERO ETRANGER (4000 XOF)'
+    wa:'Bonjour, je veux commander NUMÉRO VIRTUEL ILLIMITÉ (4000 XOF)'
   },
   {
-    id:'cybersec', emoji:'🔐', name:'FORMATION CYBERSÉCURITÉ',
+    id:'cybersec', emoji:'🔐', name:'FORMATION HACKING',
     price:3500, cat:'formation', badge:'form',
     short:'Formation en cybersécurité éthique. Techniques avancées.',
     desc:'Formation complète en cybersécurité éthique. Apprenez les techniques des hackers pour mieux protéger vos systèmes. Du niveau débutant à expert, avec outils professionnels.',
     grad:'linear-gradient(135deg,#0f0c29,#302b63)',
     tags:['📚 Formation complète','🛡️ Éthique','🎓 Certificat'],
-    wa:'Bonjour, je veux commander FORMATION CYBERSECURITE (3500 XOF)'
+    wa:'Bonjour, je veux commander FORMATION HACKING (3500 XOF)'
   },
   {
     id:'boost', emoji:'📈', name:'BOOSTAGE RÉSEAUX SOCIAUX',
@@ -2061,40 +2320,44 @@ const PRODUCTS = [
     wa:'Bonjour, je veux commander CHATGPT PRO (2000 XOF)'
   },
   {
-    id:'vpn-formation', emoji:'🌐', name:'FORMATION VPN/VPS',
-    price:20000, cat:'formation', badge:'form',
+    id:'vpn-formation', emoji:'🌐', name:'FORMATION VPN ET VPS',
+    price:35000, cat:'formation', badge:'form',
     short:'Formation complète VPN/VPS et infrastructure réseau sécurisée.',
-    desc:'Formation complète VPN/VPS et infrastructure réseau sécurisée. Apprenez à configurer vos propres serveurs, créer des tunnels VPN et déployer des applications web sécurisées.',
+    desc:'Formation complète VPN et VPS et infrastructure réseau sécurisée. Apprenez à configurer vos propres serveurs, créer des tunnels VPN et déployer des applications web sécurisées.',
     grad:'linear-gradient(135deg,#1a1a2e,#16213e)',
     tags:['📚 A-Z complet','🖥️ VPS inclus','♾️ Accès à vie'],
-    wa:'Bonjour, je veux commander FORMATION VPN/VPS (20000 XOF)'
+    wa:'Bonjour, je veux commander FORMATION VPN ET VPS (35000 XOF)'
   },
   {
-    id:'iptv', emoji:'📺', name:'IPTV ILLIMITÉ',
-    price:2000, cat:'streaming', badge:null,
+    id:'iptv', emoji:'📺', name:'INSTALLATION IPTV ILLIMITÉ',
+    price:4000, cat:'streaming', badge:null,
     short:'Des milliers de chaînes du monde entier en HD/4K.',
-    desc:'Accédez à plus de 5000 chaînes télévisées du monde entier en HD et 4K. Films, séries, sport en direct, chaînes africaines et internationales. Compatible Smart TV, mobile et PC.',
+    desc:'Accédez à plus de 5000 chaînes télévisées du monde entier en HD et 4K. Films, séries, sport en direct, chaînes africaines et internationales. Compatible Android, Smart TV, PC et tablette.',
     grad:'linear-gradient(135deg,#4facfe,#00f2fe)',
     tags:['📡 +5000 chaînes','⚽ Sport LIVE','📱 Multi-appareils'],
-    wa:'Bonjour, je veux commander IPTV ILLIMITE (2000 XOF)'
+    wa:'Bonjour, je veux commander INSTALLATION IPTV ILLIMITÉ (4000 XOF)'
   },
   {
-    id:'formation-web', emoji:'💻', name:'FORMATION SITE WEB',
-    price:15000, cat:'formation', badge:'form',
+    id:'formation-web', emoji:'💻', name:'FORMATION CRÉATION SITE WEB PRO',
+    price:10000, cat:'formation', badge:'form',
     short:'HTML, CSS, WordPress, e-commerce — formation complète.',
     desc:'Formation complète création de site web. Du HTML/CSS aux sites WordPress professionnels avec boutique e-commerce WooCommerce, SEO et référencement naturel inclus.',
     grad:'linear-gradient(135deg,#667eea,#764ba2)',
     tags:['💻 HTML/CSS/JS','🛒 E-commerce','🔍 SEO inclus'],
-    wa:'Bonjour, je veux commander FORMATION SITE WEB (15000 XOF)'
+    wa:'Bonjour, je veux commander FORMATION CRÉATION SITE WEB PRO (10000 XOF)'
   },
   {
     id:'telegram', emoji:'✈️', name:'TELEGRAM PREMIUM',
-    price:3500, cat:'comptes', badge:null,
+    price:1500, cat:'comptes', badge:null,
     short:'Telegram Premium : fichiers 4GB, stories exclusives, sans pubs.',
     desc:'Telegram Premium avec toutes les fonctionnalités exclusives. Envoi de fichiers jusqu\'à 4GB, stories et emoji premium, sans publicités et vitesse de téléchargement boostée.',
     grad:'linear-gradient(135deg,#0088cc,#004e8f)',
     tags:['📁 Fichiers 4GB','🚫 Sans pubs','✨ Premium exclusif'],
-    wa:'Bonjour, je veux commander TELEGRAM PREMIUM (3500 XOF)'
+    vpnOptions:[
+      {label:'1 Semaine', price:1500, wa:'Bonjour, je veux commander TELEGRAM PREMIUM 1 Semaine à 1500 XOF'},
+      {label:'1 Mois',    price:3500, wa:'Bonjour, je veux commander TELEGRAM PREMIUM 1 Mois à 3500 XOF'}
+    ],
+    wa:'Bonjour, je veux commander TELEGRAM PREMIUM'
   },
   {
     id:'adblock', emoji:'🚫', name:'BLOQUEUR DE PUBLICITÉS',
@@ -2106,40 +2369,40 @@ const PRODUCTS = [
     wa:'Bonjour, je veux commander BLOQUEUR DE PUBLICITES (1000 XOF)'
   },
   {
-    id:'v2ray', emoji:'🔒', name:'V2RAY / TROJAN VPN',
+    id:'v2ray', emoji:'🔒', name:'APP POUR ACCESS DES COMPTES V2RAY, TROJAN',
     price:3500, cat:'vpn', badge:'vpn',
     short:'Comptes V2Ray/Trojan illimités, navigation ultra-sécurisée.',
     desc:'Comptes V2Ray et Trojan illimités pour une navigation ultra-sécurisée et anonyme. Contournez toutes les restrictions géographiques avec les protocoles VPN les plus avancés du marché.',
     grad:'linear-gradient(135deg,#2c3e50,#3498db)',
     tags:['🌍 50+ pays','♾️ Illimité','🔒 Zéro log'],
-    wa:'Bonjour, je veux commander V2RAY/TROJAN VPN (3500 XOF)'
+    wa:'Bonjour, je veux commander APP POUR ACCESS DES COMPTES V2RAY, TROJAN (3500 XOF)'
   },
   {
-    id:'vpn-revendeur', emoji:'🛡️', name:'COMPTE VPN REVENDEUR',
+    id:'vpn-revendeur', emoji:'🛡️', name:'COMPTE REVENDEUR SLOWDNS',
     price:3500, cat:'vpn', badge:'vpn',
     short:'Compte revendeur VPN premium. Revendez et gagnez.',
-    desc:'Compte revendeur VPN premium pour créer votre propre business. Panneau de gestion clients inclus, marges bénéficiaires élevées et support technique prioritaire. Formation business incluse.',
+    desc:'Compte revendeur SlowDNS premium pour créer votre propre business. Panneau de gestion clients inclus, marges bénéficiaires élevées et support technique prioritaire. Formation business incluse.',
     grad:'linear-gradient(135deg,#134e5e,#71b280)',
     tags:['💼 Business VPN','👥 Gestion clients','📚 Formation incluse'],
-    wa:'Bonjour, je veux commander COMPTE VPN REVENDEUR (3500 XOF)'
+    wa:'Bonjour, je veux commander COMPTE REVENDEUR SLOWDNS (3500 XOF)'
   },
   {
     id:'vps-vierge', emoji:'🖥️', name:'VPS VIERGE',
-    price:5000, cat:'vpn', badge:'new',
+    price:3500, cat:'vpn', badge:'new',
     short:'Serveur VPS vierge, prêt à configurer selon vos besoins.',
-    desc:'VPS Vierge à 5000 FCFA. Serveur privé virtuel entièrement vierge prêt à déployer. Idéal pour héberger vos sites, bots, VPN ou applications. Accès root complet, IP dédiée, bande passante illimitée.',
+    desc:'VPS Vierge à 3500 FCFA. Serveur privé virtuel entièrement vierge prêt à déployer. Idéal pour héberger vos sites, bots, VPN ou applications. Accès root complet, IP dédiée, bande passante illimitée.',
     grad:'linear-gradient(135deg,#1a1a2e,#e94560)',
     tags:['🖥️ Accès root complet','🌐 IP dédiée','⚡ Haute performance'],
-    wa:'Bonjour, je veux commander VPS VIERGE (5000 XOF)'
+    wa:'Bonjour, je veux commander VPS VIERGE (3500 XOF)'
   },
   {
-    id:'ia-tools-pro', emoji:'🧰', name:'IA TOOLS PRO',
-    price:1999, cat:'ia', badge:'new',
-    short:'Pack complet d\'outils IA professionnels. Boostez votre productivité.',
-    desc:'IA Tools Pro à 1999 FCFA. Pack complet d\'outils d\'intelligence artificielle pour professionnels : génération de texte, images, vidéos, transcriptions, traduction et bien plus. Accès illimité à tous les outils.',
+    id:'ia-tools-pro', emoji:'🧰', name:'ABONNEMENT NETFLIX, CLAUDE PRO, CHATGPT PLUS, SUPERGROQ, CLÉ WINDOWS 10, 11 À VIE',
+    cat:'ia', badge:'new',
+    short:'Choisissez l\'abonnement qui vous intéresse et contactez-nous directement.',
+    desc:'Pack d\'abonnements premium : Netflix, Claude Pro, ChatGPT Plus, SuperGroq, Clé Windows 10 et Windows 11 à vie. Sélectionnez ce qui vous intéresse puis contactez-nous directement sur WhatsApp pour finaliser votre commande.',
     grad:'linear-gradient(135deg,#f953c6,#b91d73)',
-    tags:['🤖 Multi-outils IA','🎨 Images & Texte','♾️ Accès illimité'],
-    wa:'Bonjour, je veux commander IA TOOLS PRO (1999 XOF)'
+    tags:['🤖 Multi-abonnements','🎨 Netflix • Claude • ChatGPT','♾️ Windows à vie'],
+    waSelect:['Netflix','Claude Pro','ChatGPT Plus','SuperGroq','Clé Windows 10','Clé Windows 11']
   }
 ];
 
@@ -2352,6 +2615,48 @@ function renderProducts() {
     </div>`;
     }
 
+    // Cas spécial : produits à choix multiple contactant directement WhatsApp (ex: ABONNEMENT NETFLIX/CLAUDE/CHATGPT/WINDOWS)
+    if(p.waSelect){
+      return `
+    <div class="pcard reveal" id="pcard-${p.id}">
+      ${p.badge ? badgeMap[p.badge]||'' : ''}
+      <div class="pcard-top">
+        <div class="pcard-top-bg" style="background:${p.grad}"></div>
+        <img class="pcard-img loaded" src="product-${p.id}.png"
+             loading="lazy" decoding="async"
+             onerror="this.style.display='none'"
+             alt="${p.name}"/>
+      </div>
+      <div class="pcard-body">
+        <div class="pcard-name">${p.name}</div>
+        <div class="pcard-desc" data-full="${encodeURIComponent(p.short)}">${p.short}</div>
+      </div>
+      <div class="pcard-tags">
+        ${p.tags.map(t=>`<span class="ptag">${t}</span>`).join('')}
+        <span class="ptag">📲 Contact direct</span>
+      </div>
+      <div style="padding:0 18px 12px">
+        <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:10px" id="waselect-${p.id}">
+          ${p.waSelect.map((label,i)=>`<button
+            class="vpn-opt-btn"
+            data-idx="${i}"
+            onclick="toggleWaSelectOpt('${p.id}',${i},event)">${label}</button>`).join('')}
+        </div>
+      </div>
+      <div class="pcard-foot" style="padding-top:0">
+        <div></div>
+        <div style="display:flex;gap:7px;align-items:center">
+          <button class="btn-wa-card"
+                  onclick="event.stopPropagation();payWaSelect('${p.id}')"
+                  title="Contacter sur WhatsApp">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 01-8 0"/></svg>
+            Payer
+          </button>
+        </div>
+      </div>
+    </div>`;
+    }
+
     return `
     <div class="pcard reveal" id="pcard-${p.id}" onclick="addToCart('${p.id}',event)">
       ${p.badge ? badgeMap[p.badge]||'' : ''}
@@ -2514,6 +2819,8 @@ function setLoggedIn(user){
       `<img src="${av}" alt="avatar" onerror="this.parentNode.textContent='${init}'"/>`;
   }
   loadOrders();
+  loadBalance();
+  updateSupportLink();
 }
 
 async function loadOrders(){
@@ -2956,6 +3263,39 @@ function selectVpnOpt(pid, idx, event){
   document.querySelectorAll(`#pcard-${pid} .vpn-opt-btn`).forEach((b,i) => {
     b.classList.toggle('active', i === idx);
   });
+}
+
+/* ─────────────────────────────────────────
+   PRODUITS À CHOIX MULTIPLE → CONTACT WHATSAPP DIRECT
+   (ex: ABONNEMENT NETFLIX / CLAUDE PRO / CHATGPT PLUS / WINDOWS)
+─────────────────────────────────────────── */
+const waSelectChoices = {}; // pid → Set des labels choisis
+
+function toggleWaSelectOpt(pid, idx, event){
+  if(event) event.stopPropagation();
+  const p = PRODUCTS.find(x => x.id === pid);
+  if(!p || !p.waSelect) return;
+  const label = p.waSelect[idx];
+  if(!waSelectChoices[pid]) waSelectChoices[pid] = new Set();
+  const set = waSelectChoices[pid];
+  if(set.has(label)) set.delete(label); else set.add(label);
+  document.querySelectorAll(`#waselect-${pid} .vpn-opt-btn`).forEach((b,i) => {
+    b.classList.toggle('active', set.has(p.waSelect[i]));
+  });
+}
+
+function payWaSelect(pid){
+  const p = PRODUCTS.find(x => x.id === pid);
+  if(!p || !p.waSelect) return;
+  const set = waSelectChoices[pid];
+  const chosen = set && set.size ? Array.from(set) : [];
+  let msg = 'Bonjour, je souhaite prendre un abonnement parmi : ' + p.waSelect.join(', ') + '.\n\n';
+  if(chosen.length){
+    msg += 'Mon choix : ' + chosen.join(', ');
+  } else {
+    msg += 'Merci de me renseigner sur les tarifs et disponibilités.';
+  }
+  window.open(WA_NUMBER + '?text=' + encodeURIComponent(msg), '_blank');
 }
 
 function addToCartVpn(pid, event){
