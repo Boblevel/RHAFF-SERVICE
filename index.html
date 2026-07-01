@@ -2302,22 +2302,22 @@ const PRODUCTS = [
     wa:'Bonjour, je veux commander BOOSTAGE RESEAUX SOCIAUX (2000 XOF)'
   },
   {
-    id:'netflix', emoji:'🎬', name:'NETFLIX PREMIUM',
-    price:2000, cat:'streaming', badge:'hot',
-    short:'Abonnement Netflix Premium illimité, qualité 4K.',
-    desc:'Accès Netflix Premium illimité en qualité 4K Ultra HD. Profitez de toutes les séries, films et documentaires sur plusieurs écrans simultanément. Téléchargements hors-ligne inclus.',
+    id:'netflix', emoji:'🎬', name:'APPLICATION NETFLIX CRACKER',
+    price:2500, cat:'streaming', badge:'hot',
+    short:'Application Netflix Cracker, compatible Android, iOS, PC, Smart TV et tablette.',
+    desc:'Application Netflix Cracker à 2500 FCFA. Compatible Android, iOS, PC, Smart TV et tablette. Profitez de toutes les séries, films et documentaires en illimité sur vos appareils préférés.',
     grad:'linear-gradient(135deg,#e50914,#831010)',
-    tags:['🎬 4K Ultra HD','📺 Multi-écrans'],
-    wa:'Bonjour, je veux commander NETFLIX PREMIUM (2000 XOF)'
+    tags:['📱 Android • iOS • PC','📺 Smart TV & Tablette'],
+    wa:'Bonjour, je veux commander APPLICATION NETFLIX CRACKER (2500 XOF)'
   },
   {
-    id:'chatgpt', emoji:'🧠', name:'CHATGPT PRO',
-    price:2000, cat:'ia', badge:'new',
-    short:'Accès ChatGPT Pro illimité. GPT-4, plugins, DALL-E.',
-    desc:'Accès ChatGPT Pro entièrement illimité avec GPT-4, tous les plugins avancés et DALL-E 3 pour la génération d\'images. L\'IA la plus puissante au monde à votre service.',
+    id:'formation-trading', emoji:'📈', name:'FORMATION TRADING COMPLET',
+    price:8000, cat:'formation', badge:'form',
+    short:'Formation complète trading — Forex, crypto, analyse technique.',
+    desc:'Formation Trading Complet à 8000 FCFA. Apprenez le trading de A à Z : analyse technique, gestion du risque, stratégies Forex et crypto. Formation adaptée aux débutants comme aux confirmés.',
     grad:'linear-gradient(135deg,#10a37f,#065f46)',
-    tags:['🤖 GPT-4 illimité','🎨 DALL-E 3','🌐 Navigation web'],
-    wa:'Bonjour, je veux commander CHATGPT PRO (2000 XOF)'
+    tags:['📊 Analyse technique','💹 Forex & Crypto','🎓 A-Z complet'],
+    wa:'Bonjour, je veux commander FORMATION TRADING COMPLET (8000 XOF)'
   },
   {
     id:'vpn-formation', emoji:'🌐', name:'FORMATION VPN ET VPS',
@@ -2369,22 +2369,26 @@ const PRODUCTS = [
     wa:'Bonjour, je veux commander BLOQUEUR DE PUBLICITES (1000 XOF)'
   },
   {
-    id:'v2ray', emoji:'🔒', name:'APP POUR ACCESS DES COMPTES V2RAY, TROJAN',
+    id:'v2ray', emoji:'🔒', name:'APPLICATION D\'ACCÈS DES COMPTES VLESS, VMESS, ET TROJAN ILLIMITÉ',
     price:3500, cat:'vpn', badge:'vpn',
-    short:'Comptes V2Ray/Trojan illimités, navigation ultra-sécurisée.',
-    desc:'Comptes V2Ray et Trojan illimités pour une navigation ultra-sécurisée et anonyme. Contournez toutes les restrictions géographiques avec les protocoles VPN les plus avancés du marché.',
+    short:'Comptes VLESS/VMess/Trojan illimités, navigation ultra-sécurisée.',
+    desc:'Comptes VLESS, VMess et Trojan illimités pour une navigation ultra-sécurisée et anonyme. Contournez toutes les restrictions géographiques avec les protocoles VPN les plus avancés du marché.',
     grad:'linear-gradient(135deg,#2c3e50,#3498db)',
     tags:['🌍 50+ pays','♾️ Illimité','🔒 Zéro log'],
-    wa:'Bonjour, je veux commander APP POUR ACCESS DES COMPTES V2RAY, TROJAN (3500 XOF)'
+    wa:'Bonjour, je veux commander APPLICATION D\'ACCÈS VLESS, VMESS, TROJAN ILLIMITÉ (3500 XOF)'
   },
   {
     id:'vpn-revendeur', emoji:'🛡️', name:'COMPTE REVENDEUR SLOWDNS',
     price:3500, cat:'vpn', badge:'vpn',
-    short:'Compte revendeur VPN premium. Revendez et gagnez.',
+    short:'Compte revendeur SlowDNS premium. Revendez et gagnez.',
     desc:'Compte revendeur SlowDNS premium pour créer votre propre business. Panneau de gestion clients inclus, marges bénéficiaires élevées et support technique prioritaire. Formation business incluse.',
     grad:'linear-gradient(135deg,#134e5e,#71b280)',
     tags:['💼 Business VPN','👥 Gestion clients','📚 Formation incluse'],
-    wa:'Bonjour, je veux commander COMPTE REVENDEUR SLOWDNS (3500 XOF)'
+    vpnOptions:[
+      {label:'15 Utilisateurs', price:3500, wa:'Bonjour, je veux commander COMPTE REVENDEUR SLOWDNS pour 15 utilisateurs à 3500 XOF'},
+      {label:'30 Utilisateurs', price:7000, wa:'Bonjour, je veux commander COMPTE REVENDEUR SLOWDNS pour 30 utilisateurs à 7000 XOF'}
+    ],
+    wa:'Bonjour, je veux commander COMPTE REVENDEUR SLOWDNS'
   },
   {
     id:'vps-vierge', emoji:'🖥️', name:'VPS VIERGE',
@@ -2396,7 +2400,7 @@ const PRODUCTS = [
     wa:'Bonjour, je veux commander VPS VIERGE (3500 XOF)'
   },
   {
-    id:'ia-tools-pro', emoji:'🧰', name:'ABONNEMENT NETFLIX, CLAUDE PRO, CHATGPT PLUS, SUPERGROQ, CLÉ WINDOWS 10, 11 À VIE',
+    id:'ia-tools-pro', emoji:'🧰', name:'ABONNEMENT D\'OUTILS ET DIVERS',
     cat:'ia', badge:'new',
     short:'Choisissez l\'abonnement qui vous intéresse et contactez-nous directement.',
     desc:'Pack d\'abonnements premium : Netflix, Claude Pro, ChatGPT Plus, SuperGroq, Clé Windows 10 et Windows 11 à vie. Sélectionnez ce qui vous intéresse puis contactez-nous directement sur WhatsApp pour finaliser votre commande.',
@@ -3328,59 +3332,59 @@ function addToCartVpn(pid, event){
 const BASE_REVIEWS = [
   {
     author:'Kofi Mensah', loc:'🇨🇮 Abidjan, Côte d\'Ivoire', rating:5,
-    comment:'Netflix Premium reçu en moins de 10 minutes ! Le service est vraiment sérieux, je commande régulièrement. Je recommande à tous mes amis.',
-    service:'NETFLIX PREMIUM',
+    comment:'L\'Application Netflix Cracker fonctionne à merveille sur mon téléphone Android et sur ma Smart TV ! Reçue en moins de 10 minutes. Je recommande à tous mes amis.',
+    service:'APPLICATION NETFLIX CRACKER',
     photo:'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=80&h=80&fit=crop&crop=face',
-    created_at:'2026-04-28T10:22:00Z'
+    created_at:'2026-07-01T10:22:00Z'
   },
   {
     author:'Aminata Diallo', loc:'🇧🇫 Ouagadougou, Burkina Faso', rating:5,
-    comment:'La formation VPN m\'a tout appris de A à Z. Maintenant je revends des abonnements et je génère des revenus chaque mois. Merci Mr RHAFF !',
-    service:'FORMATION VPN/VPS',
+    comment:'La Formation VPN et VPS m\'a tout appris de A à Z. Maintenant je revends des abonnements et je génère des revenus chaque mois. Merci Mr RHAFF !',
+    service:'FORMATION VPN ET VPS',
     photo:'https://images.unsplash.com/photo-1531123897727-8f129e1688ce?w=80&h=80&fit=crop&crop=face',
-    created_at:'2026-04-25T14:10:00Z'
+    created_at:'2026-07-04T14:10:00Z'
   },
   {
     author:'Moussa Coulibaly', loc:'🇨🇮 Bouaké, Côte d\'Ivoire', rating:5,
-    comment:'ChatGPT Pro à 2000 XOF c\'est incroyable ! J\'utilise ça pour mon travail tous les jours. Le support répond toujours rapidement sur WhatsApp.',
-    service:'CHATGPT PRO',
+    comment:'La Formation Trading Complet est vraiment bien expliquée, même pour un débutant comme moi. Les stratégies sur le Forex m\'ont permis de démarrer sereinement.',
+    service:'FORMATION TRADING COMPLET',
     photo:'https://images.unsplash.com/photo-1506277886164-e25aa3f4ef7f?w=80&h=80&fit=crop&crop=face',
-    created_at:'2026-04-20T09:05:00Z'
+    created_at:'2026-07-08T09:05:00Z'
   },
   {
     author:'Fatoumata Ouédraogo', loc:'🇧🇫 Bobo-Dioulasso, Burkina', rating:5,
-    comment:'J\'ai commandé la formation site web et j\'ai créé mon propre site boutique en 3 semaines. Qualité du contenu au top, vraiment professionnel !',
-    service:'FORMATION SITE WEB',
+    comment:'J\'ai commandé la Formation Création Site Web Pro et j\'ai créé mon propre site boutique en 3 semaines. Qualité du contenu au top, vraiment professionnel !',
+    service:'FORMATION CRÉATION SITE WEB PRO',
     photo:'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=80&h=80&fit=crop&crop=face',
-    created_at:'2026-04-15T16:33:00Z'
+    created_at:'2026-07-11T16:33:00Z'
   },
   {
     author:'Ibrahim Traoré', loc:'🇨🇮 San-Pédro, Côte d\'Ivoire', rating:5,
-    comment:'IPTV illimité avec les matchs en direct, 2000 XOF seulement ! C\'est le meilleur rapport qualité-prix que j\'ai trouvé. Abonnement renouvelé 3 fois.',
-    service:'IPTV ILLIMITÉ',
+    comment:'Installation IPTV Illimité avec les matchs en direct, seulement 4000 XOF ! C\'est le meilleur rapport qualité-prix que j\'ai trouvé. Fonctionne parfaitement sur ma Smart TV et mon PC.',
+    service:'INSTALLATION IPTV ILLIMITÉ',
     photo:'https://images.unsplash.com/photo-1504257432389-52343af06ae3?w=80&h=80&fit=crop&crop=face',
-    created_at:'2026-04-10T11:48:00Z'
+    created_at:'2026-07-15T11:48:00Z'
   },
   {
     author:'Mariama Sanogo', loc:'🇧🇫 Koudougou, Burkina Faso', rating:5,
-    comment:'Le bot WhatsApp a révolutionné ma boutique ! J\'automatise mes réponses et je gagne du temps. Service impeccable, livraison en 5 minutes !',
-    service:'BOT WHATSAPP',
+    comment:'Le Déploiement Bot WhatsApp a révolutionné ma boutique ! J\'automatise mes réponses et je gagne du temps. Service impeccable, livraison rapide !',
+    service:'DEPLOYEMENT BOT WHATSAPP',
     photo:'https://images.unsplash.com/photo-1567532939604-b6b5b0db2604?w=80&h=80&fit=crop&crop=face',
-    created_at:'2026-04-05T08:17:00Z'
+    created_at:'2026-07-18T08:17:00Z'
   },
   {
     author:'Sékou Bamba', loc:'🇸🇳 Dakar, Sénégal', rating:5,
-    comment:'VPN Premium impeccable ! Connexion stable même aux heures de pointe. J\'ai pris l\'abonnement 1 mois et je suis très satisfait du rapport qualité-prix.',
-    service:'VPN PREMIUM',
+    comment:'Connexion Illimitée impeccable ! Stable même aux heures de pointe sur Orange comme sur Moov-Africa. J\'ai pris l\'abonnement 1 mois et je suis très satisfait du rapport qualité-prix.',
+    service:'CONNEXION ILLIMITÉ',
     photo:'https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?w=80&h=80&fit=crop&crop=face',
-    created_at:'2026-03-30T15:22:00Z'
+    created_at:'2026-07-22T15:22:00Z'
   },
   {
     author:'Awa Koné', loc:'🇬🇳 Conakry, Guinée', rating:5,
-    comment:'IA Tools Pro est exactement ce qu\'il me fallait pour mon agence ! Outils professionnels, accès illimité. Vraiment un excellent investissement.',
-    service:'IA TOOLS PRO',
+    comment:'L\'Abonnement d\'Outils et Divers est exactement ce qu\'il me fallait pour mon agence ! J\'ai pu choisir directement ce dont j\'avais besoin en contactant le support sur WhatsApp. Vraiment pratique.',
+    service:'ABONNEMENT D\'OUTILS ET DIVERS',
     photo:'https://images.unsplash.com/photo-1589156280159-27698a70f29e?w=80&h=80&fit=crop&crop=face',
-    created_at:'2026-03-22T10:44:00Z'
+    created_at:'2026-07-27T10:44:00Z'
   }
 ];
 
