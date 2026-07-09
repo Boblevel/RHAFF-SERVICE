@@ -1545,9 +1545,6 @@ footer{
 </head>
 <body>
 
-<!-- ═══════════════════════════════
-     OVERLAY CONFIRMATION PAIEMENT (retour LomoPay)
-════════════════════════════════ -->
 <div id="paymentSuccessOverlay" style="display:none;position:fixed;inset:0;z-index:99999;
   background:linear-gradient(135deg,#0a0a0f,#1a0a1f);
   display:none;align-items:center;justify-content:center;padding:20px;">
@@ -1578,17 +1575,10 @@ footer{
 </div>
 <style>@keyframes spin{to{transform:rotate(360deg);}}</style>
 
-<!-- ═══════════════════════════════
-     CANVAS PARTICULES
-════════════════════════════════ -->
 <canvas id="particles-canvas"></canvas>
 
-<!-- ═══════════════════════════════
-     HEADER
-════════════════════════════════ -->
 <header>
-  <!-- Logo + Nom -->
-  <a href="#" class="logo-wrap">
+    <a href="#" class="logo-wrap">
     <div class="logo-img-box">
       <img id="logo-img" src="logo.png"
            onerror="this.classList.add('load-error')"
@@ -1601,25 +1591,20 @@ footer{
     </div>
   </a>
 
-  <!-- Recherche centre -->
-  <div class="search-wrap">
+    <div class="search-wrap">
     <span class="search-icon">🔍</span>
     <input type="text" class="search-input" id="searchInput"
            placeholder="Rechercher un service..."
            oninput="handleSearch()"/>
   </div>
 
-  <!-- Droite : hamburger uniquement -->
-  <div class="header-right">
+    <div class="header-right">
     <div class="hamburger" id="hamburger" onclick="toggleDrawer()">
       <span></span><span></span><span></span>
     </div>
   </div>
 </header>
 
-<!-- ═══════════════════════════════
-     DRAWER (MENU LATÉRAL)
-════════════════════════════════ -->
 <div class="drawer-overlay" id="drawerOverlay" onclick="closeDrawer()"></div>
 <div class="drawer" id="drawer">
   <div class="drawer-head">
@@ -1627,15 +1612,13 @@ footer{
     <div class="drawer-close" onclick="closeDrawer()">✕</div>
   </div>
 
-  <!-- Tabs -->
-  <div class="drawer-tabs">
+    <div class="drawer-tabs">
     <div class="dtab active" id="tab-cart" onclick="switchDrawerTab('cart')">Panier</div>
     <div class="dtab" id="tab-auth" onclick="switchDrawerTab('auth')">Mon compte</div>
   </div>
 
   <div class="drawer-body">
-    <!-- ── PANIER ── -->
-    <div id="drawer-cart">
+        <div id="drawer-cart">
       <div id="cartItems">
         <div class="cart-empty">
           <div class="cart-empty-icon">🛒</div>
@@ -1657,13 +1640,10 @@ footer{
       </div>
     </div>
 
-    <!-- ── COMPTE ── -->
-    <div id="drawer-auth" style="display:none">
-      <!-- Connecté -->
-      <div id="auth-loggedin" style="display:none">
+        <div id="drawer-auth" style="display:none">
+            <div id="auth-loggedin" style="display:none">
 
-        <!-- Tableau unifié : solde + commandes/historique + panier -->
-        <div class="db-wallet">
+                <div class="db-wallet">
           <div class="db-wallet-label">Solde disponible</div>
           <div class="db-wallet-amount" id="dbBalance">—</div>
           <div class="db-wallet-currency">XOF</div>
@@ -1681,35 +1661,30 @@ footer{
           </div>
         </div>
 
-        <!-- Actions rapides -->
-        <div class="db-actions">
+                <div class="db-actions">
           <button class="db-btn" onclick="openRechargeModal()">Recharger</button>
           <button class="db-btn" onclick="openWithdrawModal()">Retirer</button>
         </div>
 
-        <!-- Mes commandes -->
-        <div class="db-section-title">Mes commandes</div>
+                <div class="db-section-title">Mes commandes</div>
         <div id="ordersList" style="display:flex;flex-direction:column;gap:9px;max-height:220px;overflow-y:auto">
           <div style="text-align:center;padding:18px;color:var(--muted);font-size:13px">Chargement...</div>
         </div>
 
-        <!-- Profil -->
-        <div class="user-profile-card" style="margin-top:16px">
+                <div class="user-profile-card" style="margin-top:16px">
           <div class="user-av" id="userAvatar">U</div>
           <div class="user-name-d" id="userName">—</div>
           <div class="user-email-d" id="userEmail">—</div>
         </div>
 
-        <!-- Support + Déconnexion côte à côte, tout en bas -->
-        <div class="db-bottom-row">
+                <div class="db-bottom-row">
           <a id="dbSupportBtn" href="#" target="_blank" class="db-support-btn">Support</a>
           <button class="btn-signout-bottom" onclick="signOut()">Se déconnecter</button>
         </div>
 
       </div>
 
-      <!-- ── MODAL RECHARGE ── -->
-      <div class="db-modal-overlay" id="modalRecharge">
+            <div class="db-modal-overlay" id="modalRecharge">
         <div class="db-modal">
           <div class="db-modal-title">⬆️ Recharger mon solde</div>
           <div class="db-modal-sub">Minimum : <strong>1 000 XOF</strong> — Paiement Mobile Money sécurisé</div>
@@ -1721,8 +1696,7 @@ footer{
         </div>
       </div>
 
-      <!-- ── MODAL RETRAIT ── -->
-      <div class="db-modal-overlay" id="modalWithdraw">
+            <div class="db-modal-overlay" id="modalWithdraw">
         <div class="db-modal">
           <div class="db-modal-title">⬇️ Retirer des fonds</div>
           <div class="db-modal-sub">Entrez le montant à retirer</div>
@@ -1741,15 +1715,13 @@ footer{
         </div>
       </div>
 
-      <!-- Non connecté -->
-      <div id="auth-loggedout">
+            <div id="auth-loggedout">
         <div class="auth-tabs2">
           <div class="atab active" id="atab-login" onclick="switchAuthTab('login')">Connexion</div>
           <div class="atab" id="atab-register" onclick="switchAuthTab('register')">Inscription</div>
         </div>
 
-        <!-- Formulaire connexion -->
-        <div id="form-login">
+                <div id="form-login">
           <div class="auth-msg" id="login-msg"></div>
           <div class="form-group">
             <label class="form-label">Email</label>
@@ -1760,8 +1732,7 @@ footer{
             <input type="password" class="form-input" id="loginPass" placeholder="••••••••"
                    onkeydown="if(event.key==='Enter')doLogin()"/>
           </div>
-          <!-- Toggle rester connecté -->
-          <div style="display:flex;align-items:center;gap:9px;margin:4px 0 14px">
+                    <div style="display:flex;align-items:center;gap:9px;margin:4px 0 14px">
             <div id="stayToggleWrap" onclick="toggleStayLogged()" style="width:42px;height:24px;border-radius:100px;background:var(--border2);border:1.5px solid var(--border2);position:relative;cursor:pointer;transition:background .2s;flex-shrink:0;">
               <div id="stayToggleThumb" style="width:18px;height:18px;border-radius:50%;background:#fff;position:absolute;top:2px;left:2px;transition:transform .2s;box-shadow:0 1px 4px rgba(0,0,0,.18);"></div>
             </div>
@@ -1781,8 +1752,7 @@ footer{
           </div>
         </div>
 
-        <!-- Formulaire inscription -->
-        <div id="form-register" style="display:none">
+                <div id="form-register" style="display:none">
           <div class="auth-msg" id="register-msg"></div>
           <div class="form-group">
             <label class="form-label">Prénom & Nom</label>
@@ -1815,9 +1785,6 @@ footer{
   </div>
 </div>
 
-<!-- ═══════════════════════════════
-     HERO
-════════════════════════════════ -->
 <section class="hero" id="accueil">
   <div class="hero-badge">✦ Boutique Digitale Premium #1</div>
   <h1>
@@ -1843,9 +1810,6 @@ footer{
   </div>
 </section>
 
-<!-- ═══════════════════════════════
-     SERVICES
-════════════════════════════════ -->
 <section id="services" style="background:var(--bg2);border-top:1px solid var(--border);border-bottom:1px solid var(--border);">
   <div class="container">
     <div class="section-header reveal">
@@ -1867,9 +1831,6 @@ footer{
 </section>
 
 
-<!-- ═══════════════════════════════
-     COMMUNAUTÉ
-════════════════════════════════ -->
 <section class="comm-section" id="communaute">
   <div class="comm-card reveal">
     <div class="comm-icon">💬</div>
@@ -1887,9 +1848,6 @@ footer{
   </div>
 </section>
 
-<!-- ═══════════════════════════════
-     AVIS CLIENTS AFRICAINS — CARROUSEL
-════════════════════════════════ -->
 <section class="reviews-section" id="avis">
   <div class="container">
     <div class="section-header reveal">
@@ -1899,16 +1857,13 @@ footer{
     </div>
   </div>
 
-  <!-- CARROUSEL HORIZONTAL INFINI -->
-  <div class="reviews-carousel-wrap">
+    <div class="reviews-carousel-wrap">
     <div class="reviews-track" id="reviewsTrack">
-      <!-- Les cartes sont injectées par JS (doubles pour boucle infinie) -->
-    </div>
+          </div>
   </div>
 
   <div class="container">
-    <!-- ── Formulaire laisser un avis ── -->
-    <div class="comment-form-wrap reveal">
+        <div class="comment-form-wrap reveal">
       <div class="comment-form-title">Laissez votre avis</div>
       <div class="comment-form-sub">Partagez votre expérience avec Mr RHAFF SERVICE</div>
       <form class="comment-form" onsubmit="submitReview(event)">
@@ -1970,9 +1925,6 @@ footer{
 
 </section>
 
-<!-- ═══════════════════════════════
-     CONDITIONS D'UTILISATION
-════════════════════════════════ -->
 <section class="cgu-section" id="cgu">
   <div class="container">
     <div class="section-header reveal">
@@ -2005,18 +1957,13 @@ footer{
   </div>
 </footer>
 
-<!-- Panier flottant -->
 <div class="cart-float" onclick="openDrawer('cart')" title="Voir le panier">
   🛒
   <div class="cart-float-badge" id="cartFloatBadge">0</div>
 </div>
 
-<!-- Toast -->
 <div class="toast" id="toast"></div>
 
-<!-- ═══════════════════════════════════════════
-     JAVASCRIPT
-════════════════════════════════════════════ -->
 <script>
 const SB_URL="https://pqbmjuyphmevgwzzvdbj.supabase.co",SB_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBxYm1qdXlwaG1ldmd3enp2ZGJqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc2NjQ1MTcsImV4cCI6MjA5MzI0MDUxN30.Fl9qRclu2GCgQoZ9TIYvwMxnj4bXFWBQMAbZ5SM_vVM",WA_NUMBER="https://wa.me/22674278850",PAYMENT_API_URL="https://pay.rhaffservice.shop/api/create-payment";async function payWithLomoPay(productName,amount,btnEl){if(!currentUser){showToast("Connectez-vous ou inscrivez-vous pour acheter","error"),openDrawer("auth"),switchAuthTab("login");return}if(await getBalance()>=amount){await payFromBalance(productName,amount,btnEl);return}btnEl&&(btnEl.disabled=!0,btnEl.dataset.originalHtml=btnEl.innerHTML,btnEl.innerHTML="\u23F3 Chargement...");try{const ref="RHAFF-"+Date.now(),data=await(await fetch(PAYMENT_API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({amount,description:productName,external_reference:ref})})).json();data.success&&data.checkout_url?window.location.href=data.checkout_url:showToast(data.error||"Erreur lors de la cr\xE9ation du paiement","error")}catch{showToast("Impossible de contacter le serveur de paiement","error")}finally{btnEl&&(btnEl.disabled=!1,btnEl.innerHTML=btnEl.dataset.originalHtml)}}async function payFromBalance(productName,amount,btnEl){btnEl&&(btnEl.disabled=!0,btnEl.dataset.originalHtml=btnEl.innerHTML,btnEl.innerHTML="\u23F3 Chargement...");try{if(!await deductBalance(amount)){showToast("Solde insuffisant","error");return}const ref="RHAFF-SOLDE-"+Date.now();if(sb&&currentUser)try{await sb.from("orders").insert([{user_id:currentUser.id,ref,product_name:productName,amount,status:"paid"}])}catch(e){console.warn("Erreur enregistrement commande:",e)}await loadBalance(),typeof loadOrders=="function"&&loadOrders(),document.getElementById("paySuccessDesc").textContent=productName,document.getElementById("paySuccessAmount").textContent=amount+" XOF";const msg=`\u2705 *PAIEMENT CONFIRM\xC9 (Solde)*
 
