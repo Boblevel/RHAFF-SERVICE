@@ -2312,7 +2312,7 @@ const THEMES=[
   {name:"Royal",icon:"fa-crown",c1:"#f59e0b",c1d:"#d97706",c2:"#b45309",c2d:"#92400e"}
 ];
 function hexToRgba(hex,alpha){const h=hex.replace("#","");const r=parseInt(h.substring(0,2),16),g=parseInt(h.substring(2,4),16),b=parseInt(h.substring(4,6),16);return "rgba("+r+","+g+","+b+","+alpha+")"}
-let currentThemeIdx=parseInt(localStorage.getItem("siteThemeIdx"))||0;
+let currentThemeIdx=parseInt(localStorage.getItem("siteThemeIdxV2"))||0;
 function applyTheme(idx,save=true){
   const t=THEMES[idx];if(!t)return;
   currentThemeIdx=idx;
@@ -2331,7 +2331,7 @@ function applyTheme(idx,save=true){
   if(icon)icon.className="fa-solid "+t.icon;
   const btn=document.getElementById("themeBtn");
   if(btn)btn.title="Thème : "+t.name+" (clique pour changer)";
-  if(save)localStorage.setItem("siteThemeIdx",String(idx));
+  if(save)localStorage.setItem("siteThemeIdxV2",String(idx));
 }
 function cycleTheme(){
   const btn=document.getElementById("themeBtn");
