@@ -201,38 +201,17 @@ header{
 ═══════════════════════════════════════════ */
 .theme-btn{
   width:44px;height:44px;
-  background:var(--bg3);
+  background:var(--grad);
   border:1px solid var(--border2);
   border-radius:10px;cursor:pointer;
   display:flex;align-items:center;justify-content:center;
-  font-size:19px;transition:all .22s;
+  font-size:19px;transition:transform .3s,box-shadow .3s;
+  box-shadow:0 4px 14px var(--red-glow);
 }
-.theme-btn:hover{border-color:var(--violet);transform:scale(1.06) rotate(-8deg);}
-.theme-popover{
-  position:fixed;top:calc(var(--nav-h) + 8px);right:16px;
-  background:#fff;
-  border:1px solid var(--border2);
-  border-radius:16px;
-  box-shadow:0 14px 40px rgba(124,58,237,.28);
-  padding:14px;z-index:1100;
-  display:none;
-  grid-template-columns:repeat(3,1fr);gap:10px;
-  animation:themePopIn .22s ease;
-}
-.theme-popover.open{display:grid;}
-@keyframes themePopIn{0%{opacity:0;transform:translateY(-8px) scale(.94);}100%{opacity:1;transform:translateY(0) scale(1);}}
-.theme-swatch{
-  width:46px;height:46px;border-radius:12px;cursor:pointer;
-  border:2px solid transparent;transition:all .2s;position:relative;
-}
-.theme-swatch:hover{transform:scale(1.1);}
-.theme-swatch.active{border-color:var(--text);box-shadow:0 0 0 2px #fff, 0 0 0 4px var(--text);}
-.theme-swatch.active::after{
-  content:"✓";position:absolute;inset:0;
-  display:flex;align-items:center;justify-content:center;
-  color:#fff;font-weight:800;font-size:16px;
-  text-shadow:0 1px 3px rgba(0,0,0,.5);
-}
+.theme-btn:hover{transform:scale(1.08);box-shadow:0 6px 20px var(--violet-glow);}
+.theme-btn:active{transform:scale(.92);}
+.theme-btn #themeIcon{display:inline-block;transition:transform .5s ease;}
+.theme-btn.spin #themeIcon{transform:rotate(360deg);}
 
 /* ═══════════════════════════════════════════
    MENU LATÉRAL (DRAWER)
@@ -807,50 +786,47 @@ footer{
    ICÔNE PANIER FLOTTANTE
 ═══════════════════════════════════════════ */
 .cart-float{
-  position:fixed;bottom:50%;right:22px;z-index:800;
-  transform:translateY(50%);
-  width:58px;height:58px;
-  background:#1a1228;
-  border-radius:50%;
-  display:flex;align-items:center;justify-content:center;
-  font-size:23px;cursor:pointer;
-  color:#fff;
-  box-shadow:0 8px 24px rgba(0,0,0,.35);
+  position:fixed;bottom:26px;right:24px;z-index:800;
+  display:flex;align-items:center;gap:10px;
+  padding:14px 22px 14px 15px;
+  border-radius:100px;
+  background:var(--grad);
+  color:#fff;cursor:pointer;
+  font-family:var(--font-h);font-weight:700;font-size:13.5px;
+  box-shadow:0 10px 28px var(--red-glow),0 4px 16px var(--violet-glow);
+  transition:transform .3s cubic-bezier(.34,1.56,.64,1),box-shadow .3s;
+  animation:cartBreathe 3s ease-in-out infinite;
 }
-.cart-float::before{
-  content:"";
-  position:absolute;inset:-4px;
-  border-radius:50%;
-  background:conic-gradient(from 0deg,var(--red),var(--violet),#fbbf24,var(--red));
-  z-index:-1;
-  filter:blur(3px) brightness(1.15);
-  animation:neonSpin 3.2s linear infinite, neonPulse 2s ease-in-out infinite;
+.cart-float:hover{
+  animation-play-state:paused;
+  transform:translateY(-5px) scale(1.04);
+  box-shadow:0 18px 42px var(--violet-glow),0 6px 20px var(--red-glow);
 }
-.cart-float::after{
-  content:"";
-  position:absolute;inset:2px;
-  border-radius:50%;
-  background:#1a1228;
-  z-index:-1;
+.cart-float-icon{font-size:20px;display:flex;align-items:center;filter:drop-shadow(0 2px 4px rgba(0,0,0,.25));}
+.cart-float-lbl{white-space:nowrap;letter-spacing:.2px;}
+@keyframes cartBreathe{
+  0%,100%{box-shadow:0 10px 28px var(--red-glow),0 4px 16px var(--violet-glow);}
+  50%    {box-shadow:0 14px 36px var(--violet-glow),0 6px 20px var(--red-glow);}
 }
-.cart-float:hover::before{filter:blur(4px) brightness(1.4);}
-@keyframes neonSpin{to{transform:rotate(360deg);}}
-@keyframes neonPulse{0%,100%{opacity:.85;}50%{opacity:1;}}
+@media(max-width:520px){
+  .cart-float{padding:15px;border-radius:50%;}
+  .cart-float-lbl{display:none;}
+}
 
 /* Animation panier à l'ajout */
 @keyframes cartBounce{
-  0%   {transform:translateY(50%) scale(1);}
-  15%  {transform:translateY(50%) scale(1.45) rotate(-12deg);}
-  30%  {transform:translateY(50%) scale(0.85) rotate(10deg);}
-  45%  {transform:translateY(50%) scale(1.3) rotate(-8deg);}
-  60%  {transform:translateY(50%) scale(0.92) rotate(5deg);}
-  75%  {transform:translateY(50%) scale(1.15) rotate(-3deg);}
-  90%  {transform:translateY(50%) scale(0.97);}
-  100% {transform:translateY(50%) scale(1);}
+  0%   {transform:scale(1);}
+  15%  {transform:scale(1.35) rotate(-10deg);}
+  30%  {transform:scale(0.9) rotate(8deg);}
+  45%  {transform:scale(1.22) rotate(-6deg);}
+  60%  {transform:scale(0.95) rotate(4deg);}
+  75%  {transform:scale(1.1) rotate(-2deg);}
+  90%  {transform:scale(0.98);}
+  100% {transform:scale(1);}
 }
 @keyframes cartPulse{
-  0%,100%{box-shadow:0 8px 30px var(--red-glow);}
-  50%    {box-shadow:0 0 0 16px rgba(208,20,20,0), 0 8px 50px var(--violet-glow);}
+  0%,100%{box-shadow:0 10px 28px var(--red-glow),0 4px 16px var(--violet-glow);}
+  50%    {box-shadow:0 0 0 16px rgba(208,20,20,0), 0 10px 50px var(--violet-glow);}
 }
 @keyframes cartShine{
   0%  {background-position:200% center;}
@@ -880,7 +856,7 @@ footer{
 }
 
 .cart-float-badge{
-  position:absolute;top:-5px;right:-5px;
+  position:absolute;top:-6px;right:9px;
   min-width:22px;height:22px;
   background:#fff;color:var(--red);
   border-radius:100px;
@@ -1655,21 +1631,12 @@ footer{
   </div>
 
     <div class="header-right">
-    <div class="theme-btn" id="themeBtn" onclick="toggleThemePopover(event)" title="Changer les couleurs du site">🎨</div>
+    <div class="theme-btn" id="themeBtn" onclick="cycleTheme()" title="Changer les couleurs du site"><span id="themeIcon">🔥</span></div>
     <div class="hamburger" id="hamburger" onclick="toggleDrawer()">
       <span></span><span></span><span></span>
     </div>
   </div>
 </header>
-
-<div class="theme-popover" id="themePopover">
-  <div class="theme-swatch active" data-idx="0" style="background:linear-gradient(135deg,#d01414,#7c3aed)" onclick="applyTheme(0)" title="Rouge & Violet"></div>
-  <div class="theme-swatch" data-idx="1" style="background:linear-gradient(135deg,#0ea5e9,#2563eb)" onclick="applyTheme(1)" title="Océan Bleu"></div>
-  <div class="theme-swatch" data-idx="2" style="background:linear-gradient(135deg,#10b981,#0d9488)" onclick="applyTheme(2)" title="Émeraude"></div>
-  <div class="theme-swatch" data-idx="3" style="background:linear-gradient(135deg,#f97316,#ec4899)" onclick="applyTheme(3)" title="Coucher de Soleil"></div>
-  <div class="theme-swatch" data-idx="4" style="background:linear-gradient(135deg,#ec4899,#a21caf)" onclick="applyTheme(4)" title="Rose Néon"></div>
-  <div class="theme-swatch" data-idx="5" style="background:linear-gradient(135deg,#f59e0b,#b45309)" onclick="applyTheme(5)" title="Or Royal"></div>
-</div>
 
 <div class="drawer-overlay" id="drawerOverlay" onclick="closeDrawer()"></div>
 <div class="drawer" id="drawer">
@@ -2024,7 +1991,8 @@ footer{
 </footer>
 
 <div class="cart-float" onclick="openDrawer('cart')" title="Voir le panier">
-  🛒
+  <span class="cart-float-icon">🛒</span>
+  <span class="cart-float-lbl">Mon panier</span>
   <div class="cart-float-badge" id="cartFloatBadge">0</div>
 </div>
 
@@ -2221,18 +2189,20 @@ Merci de confirmer et de proc\xE9der au paiement. \u{1F64F}`;window.open(WA_NUMB
     <span class="review-badge">\u2705 Client v\xE9rifi\xE9</span>
     <div class="review-date">\u{1F550} ${formatReviewDate(rv.created_at)}</div>
   </div>`}async function initCarousel(){let reviews=[...BASE_REVIEWS];if(sb)try{const{data,error}=await sb.from("reviews").select("*").order("created_at",{ascending:!1}).limit(30);!error&&data&&data.length&&(reviews=[...data,...BASE_REVIEWS])}catch{}const track=document.getElementById("reviewsTrack");if(!track)return;const cards=reviews.map(buildReviewCard).join("");track.innerHTML=cards+cards}let currentRating=0;function setRating(val){currentRating=val,document.querySelectorAll(".cf-star").forEach(s=>{s.classList.toggle("active",parseInt(s.dataset.v)<=val)})}function submitReview(e){e.preventDefault();const name=document.getElementById("rv-name").value.trim(),service=document.getElementById("rv-service").value,comment=document.getElementById("rv-comment").value.trim(),msgEl=document.getElementById("cfMsg"),btn=e.target.querySelector(".cf-submit");if(!name||!comment){msgEl.className="cf-msg error",msgEl.textContent="Veuillez remplir votre pr\xE9nom et commentaire.";return}if(currentRating===0){msgEl.className="cf-msg error",msgEl.textContent="Veuillez s\xE9lectionner une note.";return}btn.disabled=!0,btn.textContent="Publication...";const now=new Date().toISOString(),newReview={author:name,service:service||null,loc:service||"Client v\xE9rifi\xE9",rating:currentRating,comment,photo:null,emoji:"\u{1F60A}",created_at:now};sb&&sb.from("reviews").insert([{author:newReview.author,service:newReview.service,rating:newReview.rating,comment:newReview.comment,created_at:now}]).then(({error})=>{error&&console.warn("Review save error:",error)});const track=document.getElementById("reviewsTrack");if(track){const newCard=document.createElement("div");newCard.innerHTML=buildReviewCard(newReview);const card=newCard.firstElementChild;card.style.opacity="0",card.style.transform="scale(0.85)",card.style.transition="all .4s ease",track.insertBefore(card,track.firstChild),setTimeout(()=>{card.style.opacity="1",card.style.transform="scale(1)"},60)}msgEl.className="cf-msg success",msgEl.textContent="\u2705 Merci ! Votre avis a \xE9t\xE9 publi\xE9.",document.getElementById("rv-name").value="",document.getElementById("rv-comment").value="",document.getElementById("rv-service").value="",setRating(0),currentRating=0,btn.disabled=!1,btn.textContent="Publier mon avis",setTimeout(()=>{msgEl.className="cf-msg",msgEl.textContent=""},4500)}document.addEventListener("DOMContentLoaded",async()=>{renderProducts(),await initSB(),checkPaymentReturn(),initParticles(),animateCounters(),initCarousel(),setTimeout(()=>{observeReveal(),loadProductImages()},300),window.addEventListener("scroll",observeReveal,{passive:!0}),document.addEventListener("keydown",e=>{e.key==="Escape"&&closeDrawer()})});
-/* Sélecteur de couleur dynamique */
+/* Sélecteur de couleur dynamique — cycle au clic (façon AnxHub) */
 const THEMES=[
-  {c1:"#d01414",c1d:"#b00e0e",c2:"#7c3aed",c2d:"#6d28d9"},
-  {c1:"#0ea5e9",c1d:"#0284c7",c2:"#2563eb",c2d:"#1d4ed8"},
-  {c1:"#10b981",c1d:"#059669",c2:"#0d9488",c2d:"#0f766e"},
-  {c1:"#f97316",c1d:"#ea580c",c2:"#ec4899",c2d:"#db2777"},
-  {c1:"#ec4899",c1d:"#db2777",c2:"#a21caf",c2d:"#86198f"},
-  {c1:"#f59e0b",c1d:"#d97706",c2:"#b45309",c2d:"#92400e"}
+  {name:"Feu",icon:"🔥",c1:"#d01414",c1d:"#b00e0e",c2:"#7c3aed",c2d:"#6d28d9"},
+  {name:"Nuit",icon:"🌙",c1:"#0ea5e9",c1d:"#0284c7",c2:"#2563eb",c2d:"#1d4ed8"},
+  {name:"Forêt",icon:"🍃",c1:"#10b981",c1d:"#059669",c2:"#0d9488",c2d:"#0f766e"},
+  {name:"Coucher de Soleil",icon:"🌅",c1:"#f97316",c1d:"#ea580c",c2:"#ec4899",c2d:"#db2777"},
+  {name:"Rose Néon",icon:"💎",c1:"#ec4899",c1d:"#db2777",c2:"#a21caf",c2d:"#86198f"},
+  {name:"Royal",icon:"👑",c1:"#f59e0b",c1d:"#d97706",c2:"#b45309",c2d:"#92400e"}
 ];
 function hexToRgba(hex,alpha){const h=hex.replace("#","");const r=parseInt(h.substring(0,2),16),g=parseInt(h.substring(2,4),16),b=parseInt(h.substring(4,6),16);return "rgba("+r+","+g+","+b+","+alpha+")"}
+let currentThemeIdx=parseInt(localStorage.getItem("siteThemeIdx"))||0;
 function applyTheme(idx,save=true){
   const t=THEMES[idx];if(!t)return;
+  currentThemeIdx=idx;
   const root=document.documentElement.style;
   root.setProperty("--red",t.c1);
   root.setProperty("--red2",t.c1d);
@@ -2244,18 +2214,20 @@ function applyTheme(idx,save=true){
   root.setProperty("--violet-glow",hexToRgba(t.c2,.22));
   root.setProperty("--grad","linear-gradient(135deg,"+t.c1+","+t.c2+")");
   root.setProperty("--grad2","linear-gradient(135deg,"+t.c2+","+t.c1+")");
-  document.querySelectorAll(".theme-swatch").forEach(s=>s.classList.toggle("active",parseInt(s.dataset.idx)===idx));
+  const icon=document.getElementById("themeIcon");
+  if(icon)icon.textContent=t.icon;
+  const btn=document.getElementById("themeBtn");
+  if(btn)btn.title="Thème : "+t.name+" (clique pour changer)";
   if(save)localStorage.setItem("siteThemeIdx",String(idx));
 }
-function toggleThemePopover(event){
-  event&&event.stopPropagation();
-  document.getElementById("themePopover").classList.toggle("open");
+function cycleTheme(){
+  const btn=document.getElementById("themeBtn");
+  currentThemeIdx=(currentThemeIdx+1)%THEMES.length;
+  applyTheme(currentThemeIdx);
+  if(btn){btn.classList.remove("spin");btn.offsetWidth;btn.classList.add("spin");setTimeout(()=>btn.classList.remove("spin"),500);}
 }
-document.addEventListener("click",function(e){
-  const pop=document.getElementById("themePopover"),btn=document.getElementById("themeBtn");
-  if(pop&&pop.classList.contains("open")&&!pop.contains(e.target)&&btn&&!btn.contains(e.target)){pop.classList.remove("open");}
-});
-(function(){const saved=localStorage.getItem("siteThemeIdx");if(saved!==null)applyTheme(parseInt(saved),false);})();
+applyTheme(currentThemeIdx,false);
+
 
 /* Protection anti-copie basique (dissuasive, pas absolue) */
 document.addEventListener('contextmenu',function(e){e.preventDefault();});
