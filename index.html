@@ -2154,10 +2154,10 @@ Merci de confirmer et de proc\xE9der au paiement. \u{1F64F}`;window.open(WA_NUMB
         <div class="cart-item-name">${item.name}</div>
         <div class="cart-item-price">${item.onQuote?"Sur devis":fmtPrice(item.price)}</div>
       </div>
-      <div class="cart-item-del" onclick="removeFromCart(${item.cartId})">\u2715</div>
+      <div class="cart-item-del" onclick="removeFromCart(${item.cartId})"><i class="fa-solid fa-xmark"></i></div>
     </div>`).join(""),footerDiv&&(footerDiv.style.display="block",document.getElementById("cartTotal").textContent=fmtPrice(total))}}function payCart(btnEl){if(!cart.length)return;const total=cart.reduce((s,x)=>s+x.price,0),desc=cart.map(x=>x.name).join(" + ");payWithLomoPay(desc,total,btnEl)}let currentFilter="all",searchQuery="";function renderProducts(){const grid=document.getElementById("productsGrid"),q=searchQuery.toLowerCase(),filtered=PRODUCTS.filter(p=>{const matchCat=currentFilter==="all"||p.cat===currentFilter,matchQ=!q||p.name.toLowerCase().includes(q)||p.short.toLowerCase().includes(q);return matchCat&&matchQ});if(!filtered.length){grid.innerHTML=`
       <div style="grid-column:1/-1;text-align:center;padding:60px 20px;color:var(--muted)">
-        <div style="font-size:44px;margin-bottom:14px">\u{1F50D}</div>
+        <div style="font-size:44px;margin-bottom:14px"><i class="fa-solid fa-magnifying-glass"></i></div>
         <div style="font-family:var(--font-h);font-size:18px;color:var(--white);margin-bottom:6px">Aucun r\xE9sultat</div>
         <div>Essayez un autre mot-cl\xE9 ou cat\xE9gorie</div>
       </div>`;return}const badgeMap={hot:'<div class="pbadge badge-hot"><i class="fa-solid fa-fire"></i> Populaire</div>',new:'<div class="pbadge badge-new"><i class="fa-solid fa-star"></i> Nouveau</div>',vpn:'<div class="pbadge badge-vpn"><i class="fa-solid fa-lock"></i> VPN</div>',form:'<div class="pbadge badge-form"><i class="fa-solid fa-graduation-cap"></i> Formation</div>'};grid.innerHTML=filtered.map(p=>{const imgFile=`product-${p.id}.png`;if(p.vpnOptions){const opts=p.vpnOptions;return`
@@ -2176,7 +2176,7 @@ Merci de confirmer et de proc\xE9der au paiement. \u{1F64F}`;window.open(WA_NUMB
       </div>
       <div class="pcard-tags">
         ${p.tags.map(t=>`<span class="ptag">${t}</span>`).join("")}
-        <span class="ptag">\u23F1\uFE0F Livraison rapide</span>
+        <span class="ptag"><i class="fa-solid fa-bolt"></i> Livraison rapide</span>
       </div>
       <div style="padding:0 18px 12px">
         <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:10px">
@@ -2218,7 +2218,7 @@ Merci de confirmer et de proc\xE9der au paiement. \u{1F64F}`;window.open(WA_NUMB
       </div>
       <div class="pcard-tags">
         ${p.tags.map(t=>`<span class="ptag">${t}</span>`).join("")}
-        <span class="ptag">\u{1F4F2} Contact direct</span>
+        <span class="ptag"><i class="fa-solid fa-mobile-screen"></i> Contact direct</span>
       </div>
       <div style="padding:0 18px 12px">
         <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:10px" id="waselect-${p.id}">
@@ -2260,7 +2260,7 @@ Merci de confirmer et de proc\xE9der au paiement. \u{1F64F}`;window.open(WA_NUMB
       </div>
       <div class="pcard-tags">
         ${p.tags.map(t=>`<span class="ptag">${t}</span>`).join("")}
-        <span class="ptag">\u23F1\uFE0F Livraison rapide</span>
+        <span class="ptag"><i class="fa-solid fa-bolt"></i> Livraison rapide</span>
       </div>
       <div class="pcard-foot">
         <div class="pcard-price">${fmtPriceParts(p.price).value}<small>${fmtPriceParts(p.price).symbol}</small></div>
@@ -2300,7 +2300,7 @@ Merci de confirmer et de proc\xE9der au paiement. \u{1F64F}`;window.open(WA_NUMB
     <div class="review-stars" style="display:flex;gap:3px;margin-bottom:10px;font-size:16px;color:#fbbf24">${stars}</div>
     <p class="review-text">"${rv.comment.replace(/</g,"&lt;").replace(/\n/g,"<br>")}"</p>
     <span class="review-badge">\u2705 Client v\xE9rifi\xE9</span>
-    <div class="review-date">\u{1F550} ${formatReviewDate(rv.created_at)}</div>
+    <div class="review-date"><i class="fa-regular fa-clock"></i> ${formatReviewDate(rv.created_at)}</div>
   </div>`}async function initCarousel(){let reviews=[...BASE_REVIEWS];if(sb)try{const{data,error}=await sb.from("reviews").select("*").order("created_at",{ascending:!1}).limit(30);!error&&data&&data.length&&(reviews=[...data,...BASE_REVIEWS])}catch{}const track=document.getElementById("reviewsTrack");if(!track)return;const cards=reviews.map(buildReviewCard).join("");track.innerHTML=cards+cards}let currentRating=0;function setRating(val){currentRating=val,document.querySelectorAll(".cf-star").forEach(s=>{s.classList.toggle("active",parseInt(s.dataset.v)<=val)})}function submitReview(e){e.preventDefault();const name=document.getElementById("rv-name").value.trim(),service=document.getElementById("rv-service").value,comment=document.getElementById("rv-comment").value.trim(),msgEl=document.getElementById("cfMsg"),btn=e.target.querySelector(".cf-submit");if(!name||!comment){msgEl.className="cf-msg error",msgEl.textContent="Veuillez remplir votre pr\xE9nom et commentaire.";return}if(currentRating===0){msgEl.className="cf-msg error",msgEl.textContent="Veuillez s\xE9lectionner une note.";return}btn.disabled=!0,btn.textContent="Publication...";const now=new Date().toISOString(),newReview={author:name,service:service||null,loc:service||"Client v\xE9rifi\xE9",rating:currentRating,comment,photo:null,emoji:"\u{1F60A}",created_at:now};sb&&sb.from("reviews").insert([{author:newReview.author,service:newReview.service,rating:newReview.rating,comment:newReview.comment,created_at:now}]).then(({error})=>{error&&console.warn("Review save error:",error)});const track=document.getElementById("reviewsTrack");if(track){const newCard=document.createElement("div");newCard.innerHTML=buildReviewCard(newReview);const card=newCard.firstElementChild;card.style.opacity="0",card.style.transform="scale(0.85)",card.style.transition="all .4s ease",track.insertBefore(card,track.firstChild),setTimeout(()=>{card.style.opacity="1",card.style.transform="scale(1)"},60)}msgEl.className="cf-msg success",msgEl.textContent="\u2705 Merci ! Votre avis a \xE9t\xE9 publi\xE9.",document.getElementById("rv-name").value="",document.getElementById("rv-comment").value="",document.getElementById("rv-service").value="",setRating(0),currentRating=0,btn.disabled=!1,btn.textContent="Publier mon avis",setTimeout(()=>{msgEl.className="cf-msg",msgEl.textContent=""},4500)}document.addEventListener("DOMContentLoaded",async()=>{renderProducts(),await initSB(),checkPaymentReturn(),initParticles(),animateCounters(),initCarousel(),setTimeout(()=>{observeReveal(),loadProductImages()},300),window.addEventListener("scroll",observeReveal,{passive:!0}),document.addEventListener("keydown",e=>{e.key==="Escape"&&closeDrawer()})});
 /* Sélecteur de couleur dynamique — cycle au clic (façon AnxHub) */
 const THEMES=[
