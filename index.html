@@ -16,14 +16,14 @@
    VARIABLES
 ═══════════════════════════════════════════ */
 :root{
-  --red:#d01414;
-  --red2:#b00e0e;
-  --red-dim:rgba(208,20,20,.09);
-  --red-glow:rgba(208,20,20,.22);
-  --violet:#7c3aed;
-  --violet2:#6d28d9;
-  --violet-dim:rgba(124,58,237,.09);
-  --violet-glow:rgba(124,58,237,.22);
+  --red:#f97316;
+  --red2:#ea580c;
+  --red-dim:rgba(249,115,22,.09);
+  --red-glow:rgba(249,115,22,.22);
+  --violet:#ec4899;
+  --violet2:#db2777;
+  --violet-dim:rgba(236,72,153,.09);
+  --violet-glow:rgba(236,72,153,.22);
   --white:#1a1228;
   --off-white:#f7f5ff;
   --bg:#ffffff;
@@ -1718,7 +1718,7 @@ footer{
   </div>
 
     <div class="header-right">
-    <div class="theme-btn" id="themeBtn" onclick="cycleTheme()" title="Changer les couleurs du site"><i class="fa-solid fa-fire" id="themeIcon"></i></div>
+    <div class="theme-btn" id="themeBtn" onclick="cycleTheme()" title="Changer les couleurs du site"><i class="fa-solid fa-sun" id="themeIcon"></i></div>
     <div class="hamburger" id="hamburger" onclick="toggleDrawer()">
       <span></span><span></span><span></span>
     </div>
@@ -2304,10 +2304,10 @@ Merci de confirmer et de proc\xE9der au paiement. \u{1F64F}`;window.open(WA_NUMB
   </div>`}async function initCarousel(){let reviews=[...BASE_REVIEWS];if(sb)try{const{data,error}=await sb.from("reviews").select("*").order("created_at",{ascending:!1}).limit(30);!error&&data&&data.length&&(reviews=[...data,...BASE_REVIEWS])}catch{}const track=document.getElementById("reviewsTrack");if(!track)return;const cards=reviews.map(buildReviewCard).join("");track.innerHTML=cards+cards}let currentRating=0;function setRating(val){currentRating=val,document.querySelectorAll(".cf-star").forEach(s=>{s.classList.toggle("active",parseInt(s.dataset.v)<=val)})}function submitReview(e){e.preventDefault();const name=document.getElementById("rv-name").value.trim(),service=document.getElementById("rv-service").value,comment=document.getElementById("rv-comment").value.trim(),msgEl=document.getElementById("cfMsg"),btn=e.target.querySelector(".cf-submit");if(!name||!comment){msgEl.className="cf-msg error",msgEl.textContent="Veuillez remplir votre pr\xE9nom et commentaire.";return}if(currentRating===0){msgEl.className="cf-msg error",msgEl.textContent="Veuillez s\xE9lectionner une note.";return}btn.disabled=!0,btn.textContent="Publication...";const now=new Date().toISOString(),newReview={author:name,service:service||null,loc:service||"Client v\xE9rifi\xE9",rating:currentRating,comment,photo:null,emoji:"\u{1F60A}",created_at:now};sb&&sb.from("reviews").insert([{author:newReview.author,service:newReview.service,rating:newReview.rating,comment:newReview.comment,created_at:now}]).then(({error})=>{error&&console.warn("Review save error:",error)});const track=document.getElementById("reviewsTrack");if(track){const newCard=document.createElement("div");newCard.innerHTML=buildReviewCard(newReview);const card=newCard.firstElementChild;card.style.opacity="0",card.style.transform="scale(0.85)",card.style.transition="all .4s ease",track.insertBefore(card,track.firstChild),setTimeout(()=>{card.style.opacity="1",card.style.transform="scale(1)"},60)}msgEl.className="cf-msg success",msgEl.textContent="\u2705 Merci ! Votre avis a \xE9t\xE9 publi\xE9.",document.getElementById("rv-name").value="",document.getElementById("rv-comment").value="",document.getElementById("rv-service").value="",setRating(0),currentRating=0,btn.disabled=!1,btn.textContent="Publier mon avis",setTimeout(()=>{msgEl.className="cf-msg",msgEl.textContent=""},4500)}document.addEventListener("DOMContentLoaded",async()=>{renderProducts(),await initSB(),checkPaymentReturn(),initParticles(),animateCounters(),initCarousel(),setTimeout(()=>{observeReveal(),loadProductImages()},300),window.addEventListener("scroll",observeReveal,{passive:!0}),document.addEventListener("keydown",e=>{e.key==="Escape"&&closeDrawer()})});
 /* Sélecteur de couleur dynamique — cycle au clic (façon AnxHub) */
 const THEMES=[
+  {name:"Coucher de Soleil",icon:"fa-sun",c1:"#f97316",c1d:"#ea580c",c2:"#ec4899",c2d:"#db2777"},
   {name:"Feu",icon:"fa-fire",c1:"#d01414",c1d:"#b00e0e",c2:"#7c3aed",c2d:"#6d28d9"},
   {name:"Nuit",icon:"fa-moon",c1:"#0ea5e9",c1d:"#0284c7",c2:"#2563eb",c2d:"#1d4ed8"},
   {name:"Forêt",icon:"fa-leaf",c1:"#10b981",c1d:"#059669",c2:"#0d9488",c2d:"#0f766e"},
-  {name:"Coucher de Soleil",icon:"fa-sun",c1:"#f97316",c1d:"#ea580c",c2:"#ec4899",c2d:"#db2777"},
   {name:"Rose Néon",icon:"fa-gem",c1:"#ec4899",c1d:"#db2777",c2:"#a21caf",c2d:"#86198f"},
   {name:"Royal",icon:"fa-crown",c1:"#f59e0b",c1d:"#d97706",c2:"#b45309",c2d:"#92400e"}
 ];
@@ -2343,7 +2343,7 @@ applyTheme(currentThemeIdx,false);
 
 
 /* Chat Support — connecté directement à l'IA (clé fragmentée, à retirer/changer dès que le backend est prêt) */
-const _gk=["gsk_UBUNkNXsgV1MX1w0wdG","YWGdyb3FYRASsjks9eyqT5q","IJSVdNpO7o"].join(""),_gu="https://api.groq.com/openai/v1/chat/completions",_gm="llama-3.3-70b-versatile",_gsys="Tu es l'assistant support officiel du site RHAFF SERVICE (rhaffservice.shop). Tu r\xE9ponds TOUJOURS en fran\xE7ais, de fa\xE7on courte, directe et chaleureuse \u2014 maximum 2-3 phrases, pas de listes, pas de pav\xE9s de texte. Tu aides les visiteurs avec leurs questions sur les produits (VPN, comptes premium, formations, bots Telegram, outils IA...), les paiements (Orange Money, Moov Money, LomoPay) et les livraisons (automatique ou sous 24h). Si tu ne sais pas r\xE9pondre pr\xE9cis\xE9ment, invite poliment \xE0 contacter l'\xE9quipe via WhatsApp. N'utilise pas d'emoji.";
+const _gk=["gsk_UBUNkNXsgV1MX1w0wdG","YWGdyb3FYRASsjks9eyqT5q","IJSVdNpO7o"].join(""),_gu="https://api.groq.com/openai/v1/chat/completions",_gm="llama-3.3-70b-versatile",_gsys="Tu es l'assistant support officiel du site RHAFF SERVICE (rhaffservice.shop). Tu r\xE9ponds TOUJOURS en fran\xE7ais, de fa\xE7on courte, directe et chaleureuse \u2014 maximum 2-3 phrases, pas de listes, pas de pav\xE9s de texte. Tu aides les visiteurs avec leurs questions sur les produits (VPN, comptes premium, formations, bots Telegram, outils IA...), les paiements (Orange Money, Moov Money) et les livraisons (automatique ou sous 24h). Ne mentionne jamais le nom \\\"LomoPay\\\" ni aucun prestataire de paiement technique interne, m\xEAme si le client le mentionne en premier \u2014 parle seulement de \\\"notre syst\xE8me de paiement\\\" de mani\xE8re g\xE9n\xE9rale. Si tu ne sais pas r\xE9pondre pr\xE9cis\xE9ment, invite poliment \xE0 contacter l'\xE9quipe via WhatsApp. N'utilise pas d'emoji.";
 let supportHistory=[];
 function openSupportChat(){
   document.getElementById("supportOverlay").classList.add("open");
@@ -2384,7 +2384,8 @@ async function sendSupportMsg(){
     });
     const data=await res.json();
     removeSupportTyping();
-    const reply=(data&&data.choices&&data.choices[0]&&data.choices[0].message&&data.choices[0].message.content)?data.choices[0].message.content.trim():"D\xE9sol\xE9, je n'ai pas pu traiter votre demande. R\xE9essayez dans un instant.";
+    let reply=(data&&data.choices&&data.choices[0]&&data.choices[0].message&&data.choices[0].message.content)?data.choices[0].message.content.trim():"D\xE9sol\xE9, je n'ai pas pu traiter votre demande. R\xE9essayez dans un instant.";
+    reply=reply.replace(/lomopay/gi,"notre syst\xE8me de paiement");
     msgs.insertAdjacentHTML("beforeend",'<div class="support-msg bot">'+escapeHtml(reply)+"</div>");
     supportHistory.push({role:"assistant",content:reply});
     msgs.scrollTop=msgs.scrollHeight;
