@@ -571,9 +571,55 @@ async function handleMedia(request, env, url) {
   return new Response(request.method === "HEAD" ? null : object.body, { headers });
 }
 
+function splitAppSchema(sql) {
+  const statements = [];
+  let current = [];
+  let inTrigger = false;
+  let caseDepth = 0;
+
+  for (const rawLine of String(sql || "").split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line) continue;
+
+    if (!current.length && /^CREATE\s+TRIGGER\b/i.test(line)) {
+      inTrigger = true;
+      caseDepth = 0;
+    }
+
+    current.push(rawLine);
+
+    if (inTrigger) {
+      const upper = line.toUpperCase();
+      const caseMatches = upper.match(/\bCASE\b/g);
+      if (caseMatches) caseDepth += caseMatches.length;
+
+      if (/^END;\s*$/i.test(line)) {
+        if (caseDepth > 0) {
+          caseDepth -= 1;
+        } else {
+          statements.push(current.join("\n").trim());
+          current = [];
+          inTrigger = false;
+        }
+      }
+      continue;
+    }
+
+    if (line.endsWith(";")) {
+      statements.push(current.join("\n").trim());
+      current = [];
+    }
+  }
+
+  if (current.length) throw new Error("APP_SCHEMA contains an incomplete SQL statement");
+  return statements;
+}
+
 export async function migrateAppSchema(env) {
   if (!env.DB) throw new Error("Missing D1 binding: DB");
-  await env.DB.exec(APP_SCHEMA);
+  for (const statement of splitAppSchema(APP_SCHEMA)) {
+    await env.DB.prepare(statement).run();
+  }
 }
 
 export async function handleAppRequest(request, env, auth) {
