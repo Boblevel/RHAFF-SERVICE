@@ -1,0 +1,43 @@
+RHAFF SERVICE — IMPORT FINAL SOCIAL / GOOGLE / CHROME
+
+IMPORTER À LA RACINE DU DÉPÔT GITHUB (branche utilisée par Cloudflare) :
+
+1. index.html                         -> REMPLACER
+2. _redirects                        -> REMPLACER
+3. site.webmanifest                  -> REMPLACER
+4. logo.png                          -> REMPLACER
+5. rhaffservice-social-preview-v4.png -> AJOUTER
+6. favicon.ico                       -> REMPLACER
+7. favicon-16x16.png                 -> REMPLACER
+8. favicon-32x32.png                 -> REMPLACER
+9. favicon-48x48.png                 -> REMPLACER
+10. apple-touch-icon.png             -> REMPLACER
+11. android-chrome-192x192.png       -> REMPLACER
+12. android-chrome-512x512.png       -> REMPLACER
+
+IMPORTANT
+- Garder exactement le nom : rhaffservice-social-preview-v4.png
+- Ne pas renommer ce fichier.
+- Ne pas remettre la règle `_redirects` globale `/* /index.html 200`.
+  Elle empêcherait les PNG/favicon d'être servis comme fichiers.
+- Ne pas détacher rhaffservice.com de Cloudflare.
+- Aucun autre fichier du site n'est à modifier.
+
+APRÈS L'IMPORT
+1. Attendre que le déploiement Cloudflare soit terminé/vert.
+2. Ouvrir dans Chrome :
+   https://rhaffservice.com/rhaffservice-social-preview-v4.png
+   -> l'image doit s'afficher directement.
+3. Ouvrir :
+   https://rhaffservice.com/favicon-48x48.png
+   -> le symbole doit s'afficher directement.
+4. Tester un NOUVEAU lien social :
+   https://rhaffservice.com/?social=4
+5. Tester ensuite le domaine racine :
+   https://rhaffservice.com
+
+NOTE CACHE
+Les nouveaux visiteurs/crawlers utiliseront la nouvelle configuration.
+WhatsApp, Facebook, Telegram, X et Google peuvent conserver un ancien aperçu
+ou favicon pendant un certain temps. Le domaine racine n'a pas besoin d'être détaché.
+Google peut prendre plus longtemps à réexplorer et mettre à jour son favicon/logo.
