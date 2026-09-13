@@ -1,0 +1,32 @@
+CORRECTIF CIBLÉ — PETIT BADGE/LOGO WHATSAPP
+
+Importe uniquement ces 9 fichiers à la RACINE du repo GitHub et remplace les versions existantes :
+
+1. index.html
+2. favicon.ico
+3. favicon-16x16.png
+4. favicon-32x32.png
+5. favicon-48x48.png
+6. apple-touch-icon.png
+7. site.webmanifest
+8. android-chrome-192x192.png
+9. android-chrome-512x512.png
+
+Ne supprime aucun autre fichier.
+
+Ce correctif remet exactement la configuration favicon/manifest utilisée avant le changement v6,
+tout en conservant :
+- l'aperçu social v4
+- le logo du site
+- Groq tel qu'il est actuellement
+- SasPay
+- Supabase
+- le reste du site
+
+Après le déploiement Cloudflare, teste un NOUVEAU message WhatsApp avec :
+https://rhaffservice.com/?badge=7
+
+Puis teste de nouveau :
+https://rhaffservice.com
+
+Si WhatsApp garde un ancien aperçu, ne modifie plus les fichiers : ce sera uniquement son cache.
