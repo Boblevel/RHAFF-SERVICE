@@ -111,6 +111,49 @@ jobs:
       - name: Deploy Worker
         run: npx wrangler deploy --config wrangler.jsonc
 
+      - name: Ensure persistent Better Auth secret
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx wrangler secret list --name rhaff-auth --config wrangler.jsonc --format json > .worker-secrets.json
+          if node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const items = JSON.parse(fs.readFileSync('.worker-secrets.json', 'utf8'));
+          process.exit(Array.isArray(items) && items.some((item) => item?.name === 'BETTER_AUTH_SECRET') ? 0 : 1);
+          NODE
+          then
+            echo 'BETTER_AUTH_SECRET already exists; keeping the current value.'
+          else
+            AUTH_SECRET="$(openssl rand -hex 48)"
+            printf '%s' "$AUTH_SECRET" | npx wrangler secret put BETTER_AUTH_SECRET --name rhaff-auth --config wrangler.jsonc
+            unset AUTH_SECRET
+            echo 'BETTER_AUTH_SECRET created once and stored as a Worker secret.'
+          fi
+          rm -f .worker-secrets.json
+
+      - name: Apply Better Auth and application D1 migrations
+        shell: bash
+        run: |
+          set -euo pipefail
+          MIGRATION_TOKEN="$(openssl rand -hex 32)"
+          printf '%s' "$MIGRATION_TOKEN" | npx wrangler secret put MIGRATION_TOKEN --name rhaff-auth --config wrangler.jsonc
+          sleep 3
+          curl --fail --show-error --silent \
+            -X POST \
+            -H "Authorization: Bearer $MIGRATION_TOKEN" \
+            https://auth.rhaffservice.com/__admin/migrate \
+            > /tmp/rhaff-migration.json
+          node -e "const d=JSON.parse(require('fs').readFileSync('/tmp/rhaff-migration.json','utf8')); if(d.ok!==true||d.migration!=='applied'||d.app_schema!==true){console.error(d);process.exit(1)}"
+          unset MIGRATION_TOKEN
+
+      - name: Verify D1 schema
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx wrangler d1 execute rhaff-service-db --remote --command "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name;"
+          curl --fail --show-error --silent https://auth.rhaffservice.com/health | tee /tmp/rhaff-auth-health.json
+          node -e "const d=JSON.parse(require('fs').readFileSync('/tmp/rhaff-auth-health.json','utf8')); if(d.ok!==true||d.database!==true||d.app_schema!==true||d.storage!==true){console.error(d);process.exit(1)}"
+
       - name: Verify public route
         shell: bash
         run: |
