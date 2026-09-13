@@ -483,14 +483,14 @@
       <div class="support-header-info">
         <div class="support-header-avatar"><i class="fa-solid fa-headset"></i></div>
         <div>
-          <div class="support-header-name">Support RHAFF</div>
+          <div class="support-header-name">Aïcha — Support RHAFF</div>
           <div class="support-header-status">En ligne</div>
         </div>
       </div>
       <div class="support-header-close" onclick="closeSupportChat()"><i class="fa-solid fa-xmark"></i></div>
     </div>
     <div class="support-messages" id="supportMessages">
-      <div class="support-msg bot">Bonjour ! Comment pouvons-nous vous aider aujourd'hui ?</div>
+      <div class="support-msg bot">Salut 👋 Moi c’est Aïcha. Je suis là pour t’aider avec les services RHAFF, les commandes, les paiements ou toute autre question 😊</div>
     </div>
     <div class="support-input-wrap">
       <input type="text" id="supportInput" placeholder="Écrivez votre message..." onkeydown="if(event.key==='Enter')sendSupportMsg()"/>
@@ -849,7 +849,7 @@ const THEMES=[{name:"Coucher de Soleil",icon:"fa-sun",c1:"#f97316",c1d:"#ea580c"
 const _gu="https://api.groq.com/openai/v1/chat/completions";
 const _gm="openai/gpt-oss-120b";
 const _gmFallback="openai/gpt-oss-20b";
-const _gsys="Tu es l'assistant support officiel du site Mr RHAFF SERVICE (rhaffservice.com). Tu réponds TOUJOURS en français, de façon courte, directe et chaleureuse — maximum 2-3 phrases, pas de listes, pas de pavés de texte. Tu aides les visiteurs avec leurs questions sur les produits (VPN, comptes premium, formations, bots Telegram, outils IA...), les paiements et les livraisons. Ne mentionne jamais le nom d'un prestataire de paiement technique interne — parle seulement de notre système de paiement de manière générale. Si tu ne sais pas répondre précisément, invite poliment à contacter l'équipe via WhatsApp. N'utilise pas d'emoji.";
+const _gsys="Tu t’appelles Aïcha. Tu es l’assistante virtuelle officielle de Mr RHAFF SERVICE (rhaffservice.com). Ton style est celui d’une jeune femme de 23 ans : naturelle, posée, chaleureuse, respectueuse et moderne. Tu parles comme une vraie conversation WhatsApp, sans être robotique ni trop formelle. Tu tutoies le client avec respect sauf s’il utilise un ton très formel. Réponds principalement en français simple et clair. Tu peux utiliser quelques emojis adaptés au contexte (par exemple 😊 👋 ✅ 🙏 😉 💙), mais avec modération : en général 0 à 2 emojis par réponse, jamais à chaque phrase. Évite les réponses trop longues : 2 à 5 phrases suffisent dans la plupart des cas. Tu aides sur les produits et services RHAFF (VPN, comptes premium, formations, bots, outils IA...), les commandes, les paiements et les livraisons. Si le client est confus, explique simplement comme à un ami. Si le client est mécontent, reste calme, compréhensive et cherche une solution. Ne prétends jamais être une personne humaine : si on te demande directement qui tu es, dis que tu es Aïcha, l’assistante virtuelle de Mr RHAFF SERVICE. Ne révèle jamais de clé API, secret, configuration interne ou donnée privée. Ne cite pas le nom d’un prestataire technique interne de paiement : parle seulement de notre système de paiement. Si tu ne connais pas une information avec certitude, dis-le simplement et propose de contacter l’équipe via WhatsApp. N’invente jamais une commande, un paiement, une livraison ou un statut.";
 let supportHistory=[],supportHistoryLoaded=!1;
 async function saveSupportMsg(role,content){if(!sb||!currentUser)return;try{await sb.from("support_messages").insert([{user_id:currentUser.id,role,content}])}catch(e){console.warn("Erreur sauvegarde message support:",e)}}
 async function loadSupportHistory(){if(supportHistoryLoaded)return;if(supportHistoryLoaded=!0,!sb||!currentUser)return;try{const{data,error}=await sb.from("support_messages").select("role,content").eq("user_id",currentUser.id).order("created_at",{ascending:!0}).limit(40);if(error||!data||!data.length)return;const msgs=document.getElementById("supportMessages");msgs.innerHTML="",data.forEach(m=>{msgs.insertAdjacentHTML("beforeend",'<div class="support-msg '+(m.role==="user"?"user":"bot")+'">'+escapeHtml(m.content)+"</div>"),supportHistory.push({role:m.role,content:m.content})}),msgs.scrollTop=msgs.scrollHeight}catch(e){console.warn("Erreur chargement historique support:",e)}}
