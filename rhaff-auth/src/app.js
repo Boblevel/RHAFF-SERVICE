@@ -1,0 +1,604 @@
+const AUTH_BASE_URL = "https://auth.rhaffservice.com";
+const SITE_URL = "https://rhaffservice.com";
+const SASPAY_API_BASE = "https://api.saspay.me";
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const IMAGE_TYPES = new Map([
+  ["image/png", "png"],
+  ["image/jpeg", "jpg"],
+  ["image/webp", "webp"],
+  ["image/gif", "gif"],
+]);
+
+const APP_SCHEMA = `
+CREATE TABLE IF NOT EXISTS app_wallets (
+  user_id TEXT PRIMARY KEY,
+  balance INTEGER NOT NULL DEFAULT 0 CHECK(balance >= 0),
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS app_orders (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id TEXT NOT NULL,
+  ref TEXT NOT NULL UNIQUE,
+  product_name TEXT NOT NULL,
+  amount INTEGER NOT NULL CHECK(amount > 0),
+  status TEXT NOT NULL DEFAULT 'paid' CHECK(status IN ('pending','paid','delivered','cancelled')),
+  payment_source TEXT NOT NULL DEFAULT 'saspay' CHECK(payment_source IN ('saspay','balance')),
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_app_orders_user_created ON app_orders(user_id, created_at DESC);
+CREATE TABLE IF NOT EXISTS app_payments (
+  reference TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  provider_id TEXT UNIQUE,
+  product_name TEXT NOT NULL,
+  amount INTEGER NOT NULL CHECK(amount > 0),
+  payment_kind TEXT NOT NULL CHECK(payment_kind IN ('purchase','recharge')),
+  status TEXT NOT NULL DEFAULT 'creating' CHECK(status IN ('creating','pending','paid','failed')),
+  checkout_url TEXT,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  finalized_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_app_payments_user_created ON app_payments(user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_app_payments_pending ON app_payments(status, created_at DESC);
+CREATE TABLE IF NOT EXISTS app_reviews (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id TEXT,
+  author TEXT NOT NULL,
+  service TEXT,
+  rating INTEGER NOT NULL CHECK(rating BETWEEN 1 AND 5),
+  comment TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_app_reviews_created ON app_reviews(created_at DESC);
+CREATE TABLE IF NOT EXISTS app_support_messages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id TEXT NOT NULL,
+  role TEXT NOT NULL CHECK(role IN ('user','assistant')),
+  content TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_app_support_user_created ON app_support_messages(user_id, created_at ASC);
+CREATE TABLE IF NOT EXISTS app_visits (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  page TEXT NOT NULL,
+  referrer TEXT,
+  user_agent TEXT,
+  screen_width INTEGER,
+  session_id TEXT,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_app_visits_created ON app_visits(created_at DESC);
+CREATE TABLE IF NOT EXISTS app_product_images (
+  product_id TEXT PRIMARY KEY,
+  image_key TEXT NOT NULL,
+  image_url TEXT NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS app_withdrawals (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id TEXT NOT NULL,
+  amount INTEGER NOT NULL CHECK(amount >= 500),
+  status TEXT NOT NULL DEFAULT 'requested' CHECK(status IN ('requested','paid','cancelled')),
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_app_withdrawals_user_created ON app_withdrawals(user_id, created_at DESC);
+CREATE TABLE IF NOT EXISTS app_webhook_events (
+  event_id TEXT PRIMARY KEY,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+DROP TRIGGER IF EXISTS trg_app_orders_balance_debit;
+CREATE TRIGGER trg_app_orders_balance_debit
+BEFORE INSERT ON app_orders
+WHEN NEW.payment_source = 'balance'
+BEGIN
+  INSERT INTO app_wallets(user_id, balance, updated_at)
+  VALUES(NEW.user_id, 0, CURRENT_TIMESTAMP)
+  ON CONFLICT(user_id) DO NOTHING;
+  SELECT CASE
+    WHEN (SELECT balance FROM app_wallets WHERE user_id = NEW.user_id) < NEW.amount
+    THEN RAISE(ABORT, 'INSUFFICIENT_BALANCE')
+  END;
+  UPDATE app_wallets
+  SET balance = balance - NEW.amount, updated_at = CURRENT_TIMESTAMP
+  WHERE user_id = NEW.user_id;
+END;
+DROP TRIGGER IF EXISTS trg_app_withdrawals_debit;
+CREATE TRIGGER trg_app_withdrawals_debit
+BEFORE INSERT ON app_withdrawals
+BEGIN
+  INSERT INTO app_wallets(user_id, balance, updated_at)
+  VALUES(NEW.user_id, 0, CURRENT_TIMESTAMP)
+  ON CONFLICT(user_id) DO NOTHING;
+  SELECT CASE
+    WHEN (SELECT balance FROM app_wallets WHERE user_id = NEW.user_id) < NEW.amount
+    THEN RAISE(ABORT, 'INSUFFICIENT_BALANCE')
+  END;
+  UPDATE app_wallets
+  SET balance = balance - NEW.amount, updated_at = CURRENT_TIMESTAMP
+  WHERE user_id = NEW.user_id;
+END;
+DROP TRIGGER IF EXISTS trg_app_payments_finalize_paid;
+CREATE TRIGGER trg_app_payments_finalize_paid
+AFTER UPDATE OF status ON app_payments
+WHEN NEW.status = 'paid' AND OLD.status <> 'paid'
+BEGIN
+  INSERT INTO app_wallets(user_id, balance, updated_at)
+  SELECT NEW.user_id, 0, CURRENT_TIMESTAMP
+  WHERE NEW.payment_kind = 'recharge'
+  ON CONFLICT(user_id) DO NOTHING;
+  UPDATE app_wallets
+  SET balance = balance + NEW.amount, updated_at = CURRENT_TIMESTAMP
+  WHERE user_id = NEW.user_id AND NEW.payment_kind = 'recharge';
+  INSERT OR IGNORE INTO app_orders(user_id, ref, product_name, amount, status, payment_source, created_at)
+  SELECT NEW.user_id, NEW.reference, NEW.product_name, NEW.amount, 'paid', 'saspay', CURRENT_TIMESTAMP
+  WHERE NEW.payment_kind = 'purchase';
+END;
+`;
+
+function json(data, status = 200, headers = {}) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      ...headers,
+    },
+  });
+}
+
+function cleanText(value, max = 500) {
+  return String(value ?? "").trim().slice(0, max);
+}
+
+function positiveInt(value, min = 1, max = 5_000_000) {
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < min || n > max) return null;
+  return n;
+}
+
+async function readJson(request, maxBytes = 32 * 1024) {
+  const length = Number(request.headers.get("content-length") || 0);
+  if (length > maxBytes) throw new Error("PAYLOAD_TOO_LARGE");
+  const text = await request.text();
+  if (text.length > maxBytes) throw new Error("PAYLOAD_TOO_LARGE");
+  if (!text) return {};
+  return JSON.parse(text);
+}
+
+async function sessionFor(request, auth) {
+  try {
+    const session = await auth.api.getSession({ headers: request.headers });
+    return session?.user ? session : null;
+  } catch {
+    return null;
+  }
+}
+
+async function requireSession(request, auth) {
+  const session = await sessionFor(request, auth);
+  if (!session) return { response: json({ error: "unauthorized" }, 401) };
+  return { session };
+}
+
+async function ensureWallet(env, userId) {
+  await env.DB.prepare(
+    `INSERT INTO app_wallets(user_id,balance,updated_at) VALUES(?,0,CURRENT_TIMESTAMP)
+     ON CONFLICT(user_id) DO NOTHING`,
+  ).bind(userId).run();
+}
+
+function providerHeaders(env) {
+  if (!env.SASPAY_SECRET_KEY) throw new Error("SASPAY_NOT_CONFIGURED");
+  return {
+    Authorization: `Bearer ${env.SASPAY_SECRET_KEY}`,
+    "Content-Type": "application/json",
+  };
+}
+
+async function createSasPayCheckout(env, payment) {
+  const response = await fetch(`${env.SASPAY_API_BASE || SASPAY_API_BASE}/checkout-sessions/`, {
+    method: "POST",
+    headers: providerHeaders(env),
+    body: JSON.stringify({
+      amount: `${payment.amount}.00`,
+      currency: "XOF",
+      description: payment.product_name,
+      country: env.SASPAY_COUNTRY || "BF",
+      customer_name: payment.customer_name || "Client RHAFF SERVICE",
+      customer_email: payment.customer_email || "client@rhaffservice.com",
+      return_url: `${SITE_URL}/?payment=return&reference=${encodeURIComponent(payment.reference)}`,
+      metadata: {
+        rhaff_reference: payment.reference,
+        payment_kind: payment.payment_kind,
+        source: "rhaff_service",
+      },
+    }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(cleanText(data?.message || data?.error || data?.detail || `SasPay HTTP ${response.status}`, 300));
+  }
+  if (!data?.id || !data?.checkout_url) throw new Error("Réponse SasPay incomplète");
+  return data;
+}
+
+async function getSasPayCheckout(env, providerId) {
+  const response = await fetch(
+    `${env.SASPAY_API_BASE || SASPAY_API_BASE}/checkout-sessions/${encodeURIComponent(providerId)}/`,
+    { headers: providerHeaders(env) },
+  );
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(cleanText(data?.message || data?.error || data?.detail || `SasPay HTTP ${response.status}`, 300));
+  }
+  return data;
+}
+
+function mapProviderStatus(value) {
+  const status = String(value || "").toUpperCase();
+  if (status === "PAID" || status === "COMPLETED" || status === "SUCCESS") return "paid";
+  if (["CANCELLED", "CANCELED", "EXPIRED", "FAILED"].includes(status)) return "failed";
+  return "pending";
+}
+
+async function syncPayment(env, payment) {
+  if (!payment?.provider_id || payment.status === "paid" || payment.status === "failed") return payment;
+  const remote = await getSasPayCheckout(env, payment.provider_id);
+  const next = mapProviderStatus(remote?.status);
+  if (next !== payment.status) {
+    const finalized = next === "paid" ? new Date().toISOString() : null;
+    await env.DB.prepare(
+      `UPDATE app_payments
+       SET status=?, updated_at=CURRENT_TIMESTAMP, finalized_at=COALESCE(?,finalized_at)
+       WHERE reference=? AND status<>?`,
+    ).bind(next, finalized, payment.reference, next).run();
+  }
+  return await env.DB.prepare("SELECT * FROM app_payments WHERE reference=?").bind(payment.reference).first();
+}
+
+async function hmacHex(secret, message) {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    enc.encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const sig = await crypto.subtle.sign("HMAC", key, enc.encode(message));
+  return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function constantEqual(a, b) {
+  a = String(a || "").toLowerCase();
+  b = String(b || "").toLowerCase();
+  if (!a || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i += 1) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+async function verifyWebhook(request, env, raw) {
+  const signature = request.headers.get("X-Webhook-Signature") || "";
+  const timestamp = request.headers.get("X-Webhook-Timestamp") || "";
+  if (!signature || !timestamp || !env.SASPAY_WEBHOOK_SECRET) return false;
+  const ts = Number(timestamp);
+  if (!Number.isInteger(ts) || Math.abs(Math.floor(Date.now() / 1000) - ts) > 300) return false;
+  const expected = await hmacHex(env.SASPAY_WEBHOOK_SECRET, `${timestamp}.${raw}`);
+  return constantEqual(signature, expected);
+}
+
+async function reconcilePending(env, limit = 50) {
+  const rows = await env.DB.prepare(
+    `SELECT * FROM app_payments
+     WHERE status='pending' AND provider_id IS NOT NULL
+       AND created_at >= datetime('now','-1 day')
+     ORDER BY created_at DESC LIMIT ?`,
+  ).bind(limit).all();
+  let checked = 0;
+  let paid = 0;
+  let failed = 0;
+  for (const row of rows.results || []) {
+    try {
+      const updated = await syncPayment(env, row);
+      checked += 1;
+      if (updated?.status === "paid") paid += 1;
+      else if (updated?.status === "failed") failed += 1;
+    } catch (error) {
+      console.warn("SasPay reconciliation failed", row.reference, error instanceof Error ? error.message : error);
+    }
+  }
+  return { checked, paid, failed };
+}
+
+async function handlePaymentStart(request, env, auth) {
+  const gate = await requireSession(request, auth);
+  if (gate.response) return gate.response;
+  const body = await readJson(request);
+  const amount = positiveInt(body.amount, 100, 5_000_000);
+  const productName = cleanText(body.description, 160);
+  const paymentKind = body.payment_kind === "recharge" ? "recharge" : "purchase";
+  if (!amount || !productName) return json({ error: "invalid_payment" }, 400);
+  if (!env.SASPAY_SECRET_KEY) return json({ error: "payment_not_configured" }, 503);
+
+  const reference = `RHAFF-${Date.now()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+  await env.DB.prepare(
+    `INSERT INTO app_payments(reference,user_id,product_name,amount,payment_kind,status)
+     VALUES(?,?,?,?,?,'creating')`,
+  ).bind(reference, gate.session.user.id, productName, amount, paymentKind).run();
+
+  try {
+    const remote = await createSasPayCheckout(env, {
+      reference,
+      amount,
+      product_name: productName,
+      payment_kind: paymentKind,
+      customer_name: cleanText(body.customer_name || gate.session.user.name || gate.session.user.email, 120),
+      customer_email: cleanText(body.customer_email || gate.session.user.email, 200),
+    });
+    await env.DB.prepare(
+      `UPDATE app_payments SET provider_id=?,checkout_url=?,status='pending',updated_at=CURRENT_TIMESTAMP
+       WHERE reference=?`,
+    ).bind(String(remote.id), String(remote.checkout_url), reference).run();
+    return json({
+      success: true,
+      checkout_url: remote.checkout_url,
+      payment_reference: reference,
+      status: "pending",
+      amount,
+      currency: "XOF",
+    });
+  } catch (error) {
+    await env.DB.prepare(
+      "UPDATE app_payments SET status='failed',updated_at=CURRENT_TIMESTAMP WHERE reference=?",
+    ).bind(reference).run();
+    console.error("SasPay create failed", error instanceof Error ? error.message : error);
+    return json({ error: "payment_provider_unavailable" }, 502);
+  }
+}
+
+async function handlePaymentStatus(request, env, auth) {
+  const gate = await requireSession(request, auth);
+  if (gate.response) return gate.response;
+  const body = await readJson(request);
+  const reference = cleanText(body.payment_reference, 120);
+  if (!reference) return json({ error: "payment_reference_required" }, 400);
+  let payment = await env.DB.prepare(
+    "SELECT * FROM app_payments WHERE reference=? AND user_id=?",
+  ).bind(reference, gate.session.user.id).first();
+  if (!payment) return json({ error: "payment_not_found" }, 404);
+  if (body.sync_provider !== false && payment.status === "pending") {
+    try { payment = await syncPayment(env, payment); } catch (error) {
+      console.warn("Payment sync failed", error instanceof Error ? error.message : error);
+    }
+  }
+  return json({
+    payment_reference: payment.reference,
+    status: payment.status,
+    product_name: payment.product_name,
+    amount: payment.amount,
+    payment_kind: payment.payment_kind,
+  });
+}
+
+async function handleWebhook(request, env) {
+  const raw = await request.text();
+  if (!(await verifyWebhook(request, env, raw))) return json({ error: "invalid_signature" }, 401);
+  let payload;
+  try { payload = JSON.parse(raw); } catch { return json({ error: "invalid_json" }, 400); }
+  const eventType = cleanText(payload?.event, 100);
+  const headerEvent = cleanText(request.headers.get("X-Webhook-Event"), 100);
+  if (headerEvent && eventType && headerEvent !== eventType) return json({ error: "event_mismatch" }, 400);
+  const providerEventId = cleanText(payload?.data?.id || payload?.data?.reference, 160);
+  const eventId = providerEventId || eventType
+    ? `saspay:${eventType}:${providerEventId}`
+    : `saspay:${await hmacHex(env.SASPAY_WEBHOOK_SECRET, raw)}`;
+  try {
+    await env.DB.prepare("INSERT INTO app_webhook_events(event_id) VALUES(?)").bind(eventId).run();
+  } catch {
+    return json({ ok: true, duplicate: true });
+  }
+  const reconciliation = eventType.startsWith("transaction.") ? await reconcilePending(env) : { checked: 0, paid: 0, failed: 0 };
+  return json({ ok: true, event: eventType, reconciliation });
+}
+
+async function handleWallet(request, env, auth) {
+  const gate = await requireSession(request, auth);
+  if (gate.response) return gate.response;
+  await ensureWallet(env, gate.session.user.id);
+  const row = await env.DB.prepare("SELECT balance FROM app_wallets WHERE user_id=?").bind(gate.session.user.id).first();
+  return json({ balance: Number(row?.balance || 0) });
+}
+
+async function handleOrders(request, env, auth) {
+  const gate = await requireSession(request, auth);
+  if (gate.response) return gate.response;
+  const rows = await env.DB.prepare(
+    `SELECT ref,product_name,amount,status,payment_source,created_at
+     FROM app_orders WHERE user_id=? ORDER BY created_at DESC LIMIT 30`,
+  ).bind(gate.session.user.id).all();
+  return json({ orders: rows.results || [] });
+}
+
+async function handlePayFromBalance(request, env, auth) {
+  const gate = await requireSession(request, auth);
+  if (gate.response) return gate.response;
+  const body = await readJson(request);
+  const amount = positiveInt(body.amount, 1, 5_000_000);
+  const productName = cleanText(body.product_name, 160);
+  if (!amount || !productName) return json({ error: "invalid_order" }, 400);
+  await ensureWallet(env, gate.session.user.id);
+  const ref = `RHAFF-SOLDE-${Date.now()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+  try {
+    await env.DB.prepare(
+      `INSERT INTO app_orders(user_id,ref,product_name,amount,status,payment_source)
+       VALUES(?,?,?,?,'paid','balance')`,
+    ).bind(gate.session.user.id, ref, productName, amount).run();
+  } catch (error) {
+    const message = String(error instanceof Error ? error.message : error);
+    if (message.includes("INSUFFICIENT_BALANCE")) return json({ error: "insufficient_balance" }, 409);
+    throw error;
+  }
+  const wallet = await env.DB.prepare("SELECT balance FROM app_wallets WHERE user_id=?").bind(gate.session.user.id).first();
+  return json({ success: true, ref, balance: Number(wallet?.balance || 0) });
+}
+
+async function handleWithdrawal(request, env, auth) {
+  const gate = await requireSession(request, auth);
+  if (gate.response) return gate.response;
+  const body = await readJson(request);
+  const amount = positiveInt(body.amount, 500, 5_000_000);
+  if (!amount) return json({ error: "invalid_amount" }, 400);
+  await ensureWallet(env, gate.session.user.id);
+  try {
+    await env.DB.prepare("INSERT INTO app_withdrawals(user_id,amount) VALUES(?,?)")
+      .bind(gate.session.user.id, amount).run();
+  } catch (error) {
+    const message = String(error instanceof Error ? error.message : error);
+    if (message.includes("INSUFFICIENT_BALANCE")) return json({ error: "insufficient_balance" }, 409);
+    throw error;
+  }
+  const wallet = await env.DB.prepare("SELECT balance FROM app_wallets WHERE user_id=?").bind(gate.session.user.id).first();
+  return json({ success: true, balance: Number(wallet?.balance || 0) });
+}
+
+async function handleReviews(request, env, auth) {
+  if (request.method === "GET") {
+    const rows = await env.DB.prepare(
+      "SELECT author,service,rating,comment,created_at FROM app_reviews ORDER BY created_at DESC LIMIT 30",
+    ).all();
+    return json({ reviews: rows.results || [] });
+  }
+  if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+  const body = await readJson(request);
+  const author = cleanText(body.author, 80);
+  const service = cleanText(body.service, 120) || null;
+  const comment = cleanText(body.comment, 1200);
+  const rating = positiveInt(body.rating, 1, 5);
+  if (!author || !comment || !rating) return json({ error: "invalid_review" }, 400);
+  const session = await sessionFor(request, auth);
+  await env.DB.prepare(
+    "INSERT INTO app_reviews(user_id,author,service,rating,comment) VALUES(?,?,?,?,?)",
+  ).bind(session?.user?.id || null, author, service, rating, comment).run();
+  return json({ success: true }, 201);
+}
+
+async function handleSupport(request, env, auth) {
+  const gate = await requireSession(request, auth);
+  if (gate.response) return gate.response;
+  if (request.method === "GET") {
+    const rows = await env.DB.prepare(
+      `SELECT role,content,created_at FROM app_support_messages
+       WHERE user_id=? ORDER BY created_at ASC LIMIT 40`,
+    ).bind(gate.session.user.id).all();
+    return json({ messages: rows.results || [] });
+  }
+  if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+  const body = await readJson(request);
+  const role = body.role === "assistant" ? "assistant" : "user";
+  const content = cleanText(body.content, 4000);
+  if (!content) return json({ error: "empty_message" }, 400);
+  await env.DB.prepare(
+    "INSERT INTO app_support_messages(user_id,role,content) VALUES(?,?,?)",
+  ).bind(gate.session.user.id, role, content).run();
+  return json({ success: true }, 201);
+}
+
+async function handleVisit(request, env) {
+  if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+  const body = await readJson(request, 16 * 1024);
+  await env.DB.prepare(
+    `INSERT INTO app_visits(page,referrer,user_agent,screen_width,session_id)
+     VALUES(?,?,?,?,?)`,
+  ).bind(
+    cleanText(body.page || "/", 300),
+    cleanText(body.referrer, 500) || null,
+    cleanText(body.user_agent, 800) || null,
+    positiveInt(body.screen_width, 1, 100000) || null,
+    cleanText(body.session_id, 120) || null,
+  ).run();
+  return json({ success: true }, 201);
+}
+
+async function handleProductImages(request, env, auth, url) {
+  if (request.method === "GET" && url.pathname === "/api/app/product-images") {
+    const rows = await env.DB.prepare("SELECT product_id,image_url,updated_at FROM app_product_images").all();
+    return json({ images: rows.results || [] });
+  }
+  if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+  const gate = await requireSession(request, auth);
+  if (gate.response) return gate.response;
+  if (!env.PRODUCT_IMAGES) return json({ error: "storage_not_configured" }, 503);
+  const match = url.pathname.match(/^\/api\/app\/product-images\/([a-z0-9-]{1,80})$/i);
+  if (!match) return json({ error: "not_found" }, 404);
+  const productId = match[1];
+  const form = await request.formData();
+  const file = form.get("file");
+  if (!(file instanceof File)) return json({ error: "file_required" }, 400);
+  const ext = IMAGE_TYPES.get(file.type);
+  if (!ext || file.size <= 0 || file.size > MAX_IMAGE_BYTES) return json({ error: "invalid_image" }, 400);
+  const previous = await env.DB.prepare("SELECT image_key FROM app_product_images WHERE product_id=?").bind(productId).first();
+  const key = `products/${productId}-${crypto.randomUUID()}.${ext}`;
+  await env.PRODUCT_IMAGES.put(key, await file.arrayBuffer(), {
+    httpMetadata: { contentType: file.type, cacheControl: "public, max-age=31536000, immutable" },
+  });
+  const imageUrl = `${AUTH_BASE_URL}/media/${key}`;
+  await env.DB.prepare(
+    `INSERT INTO app_product_images(product_id,image_key,image_url,updated_at)
+     VALUES(?,?,?,CURRENT_TIMESTAMP)
+     ON CONFLICT(product_id) DO UPDATE SET image_key=excluded.image_key,image_url=excluded.image_url,updated_at=CURRENT_TIMESTAMP`,
+  ).bind(productId, key, imageUrl).run();
+  if (previous?.image_key && previous.image_key !== key) {
+    await env.PRODUCT_IMAGES.delete(previous.image_key).catch(() => {});
+  }
+  return json({ success: true, image_url: imageUrl });
+}
+
+async function handleMedia(request, env, url) {
+  if (request.method !== "GET" && request.method !== "HEAD") return json({ error: "method_not_allowed" }, 405);
+  if (!env.PRODUCT_IMAGES) return new Response("Not found", { status: 404 });
+  const key = decodeURIComponent(url.pathname.slice("/media/".length));
+  if (!key || !key.startsWith("products/")) return new Response("Not found", { status: 404 });
+  const object = await env.PRODUCT_IMAGES.get(key);
+  if (!object) return new Response("Not found", { status: 404 });
+  const headers = new Headers();
+  object.writeHttpMetadata(headers);
+  headers.set("etag", object.httpEtag);
+  headers.set("Cache-Control", "public, max-age=31536000, immutable");
+  headers.set("X-Content-Type-Options", "nosniff");
+  return new Response(request.method === "HEAD" ? null : object.body, { headers });
+}
+
+export async function migrateAppSchema(env) {
+  if (!env.DB) throw new Error("Missing D1 binding: DB");
+  await env.DB.exec(APP_SCHEMA);
+}
+
+export async function handleAppRequest(request, env, auth) {
+  const url = new URL(request.url);
+  try {
+    if (url.pathname.startsWith("/media/")) return await handleMedia(request, env, url);
+    if (url.pathname === "/api/webhooks/saspay" && request.method === "POST") return await handleWebhook(request, env);
+    if (url.pathname === "/api/payments/start" && request.method === "POST") return await handlePaymentStart(request, env, auth);
+    if (url.pathname === "/api/payments/status" && request.method === "POST") return await handlePaymentStatus(request, env, auth);
+    if (url.pathname === "/api/app/wallet" && request.method === "GET") return await handleWallet(request, env, auth);
+    if (url.pathname === "/api/app/orders" && request.method === "GET") return await handleOrders(request, env, auth);
+    if (url.pathname === "/api/app/pay-from-balance" && request.method === "POST") return await handlePayFromBalance(request, env, auth);
+    if (url.pathname === "/api/app/withdrawals" && request.method === "POST") return await handleWithdrawal(request, env, auth);
+    if (url.pathname === "/api/app/reviews") return await handleReviews(request, env, auth);
+    if (url.pathname === "/api/app/support") return await handleSupport(request, env, auth);
+    if (url.pathname === "/api/app/visits") return await handleVisit(request, env);
+    if (url.pathname === "/api/app/product-images" || url.pathname.startsWith("/api/app/product-images/")) {
+      return await handleProductImages(request, env, auth, url);
+    }
+    return json({ error: "not_found" }, 404);
+  } catch (error) {
+    if (String(error instanceof Error ? error.message : error).includes("PAYLOAD_TOO_LARGE")) {
+      return json({ error: "payload_too_large" }, 413);
+    }
+    console.error("App API failed", url.pathname, error instanceof Error ? error.message : error);
+    return json({ error: "service_unavailable" }, 503);
+  }
+}
