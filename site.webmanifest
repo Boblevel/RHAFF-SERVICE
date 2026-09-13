@@ -1,0 +1,13 @@
+{
+  "name": "Mr RHAFF SERVICE",
+  "short_name": "RHAFF SERVICE",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#f97316",
+  "icons": [
+    {"src":"/favicon-48x48.png","sizes":"48x48","type":"image/png"},
+    {"src":"/apple-touch-icon.png","sizes":"180x180","type":"image/png"},
+    {"src":"/logo.png","sizes":"512x512","type":"image/png"}
+  ]
+}
