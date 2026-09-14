@@ -165,7 +165,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          npx wrangler d1 execute rhaff-service-db --remote --command "SELECT 'users' AS item, COUNT(*) AS count FROM "user" UNION ALL SELECT 'accounts', COUNT(*) FROM "account" UNION ALL SELECT 'support_messages', COUNT(*) FROM app_support_messages UNION ALL SELECT 'visits', COUNT(*) FROM app_visits UNION ALL SELECT 'credential_accounts', COUNT(*) FROM "account" WHERE providerId='credential' UNION ALL SELECT 'google_accounts', COUNT(*) FROM "account" WHERE providerId='google';"
+          npx wrangler d1 execute rhaff-service-db --remote --command "SELECT COUNT(*) AS users FROM [user];"
+          npx wrangler d1 execute rhaff-service-db --remote --command "SELECT COUNT(*) AS accounts FROM [account];"
+          npx wrangler d1 execute rhaff-service-db --remote --command "SELECT COUNT(*) AS support_messages FROM app_support_messages;"
+          npx wrangler d1 execute rhaff-service-db --remote --command "SELECT COUNT(*) AS visits FROM app_visits;"
+          npx wrangler d1 execute rhaff-service-db --remote --command "SELECT COUNT(*) AS credential_accounts FROM [account] WHERE providerId='credential';"
+          npx wrangler d1 execute rhaff-service-db --remote --command "SELECT COUNT(*) AS google_accounts FROM [account] WHERE providerId='google';"
 
       - name: Verify migration marker
         shell: bash
