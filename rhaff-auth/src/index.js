@@ -1,5 +1,7 @@
 import { betterAuth } from "better-auth";
+import { hashPassword, verifyPassword } from "better-auth/crypto";
 import { getMigrations } from "better-auth/db/migration";
+import bcrypt from "bcryptjs";
 import { waitUntil } from "cloudflare:workers";
 import { handleAppRequest, migrateAppSchema } from "./app.js";
 
@@ -108,6 +110,13 @@ async function sendResendEmail(env, { to, subject, text, html }) {
   }
 }
 
+async function verifyMigratedPassword({ hash, password }) {
+  if (/^\$2[aby]\$/.test(String(hash || ""))) {
+    return bcrypt.compare(password, hash);
+  }
+  return verifyPassword({ hash, password });
+}
+
 function createAuth(env) {
   if (!env.DB) throw new Error("Missing D1 binding: DB");
   if (!env.BETTER_AUTH_SECRET || env.BETTER_AUTH_SECRET.length < 32) {
@@ -145,6 +154,10 @@ function createAuth(env) {
       maxPasswordLength: 128,
       requireEmailVerification,
       revokeSessionsOnPasswordReset: true,
+      password: {
+        hash: hashPassword,
+        verify: verifyMigratedPassword,
+      },
       ...(emailReady
         ? {
             sendResetPassword: async ({ user, url }) => {

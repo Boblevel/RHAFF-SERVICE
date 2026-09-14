@@ -9,7 +9,8 @@
     "deploy": "wrangler deploy"
   },
   "dependencies": {
-    "better-auth": "1.7.4"
+    "better-auth": "1.7.4",
+    "bcryptjs": "3.0.3"
   },
   "devDependencies": {
     "wrangler": "^4.68.0"
