@@ -18,6 +18,18 @@ function decodeSecret(name, expectedSha) {
   return JSON.parse(raw.toString("utf8"));
 }
 
+function decodeJoinedSecret(names, expectedSha) {
+  const value = names.map((name) => {
+    const part = process.env[name];
+    if (!part) throw new Error(`Missing GitHub secret: ${name}`);
+    return part.trim();
+  }).join("");
+  const raw = zlib.gunzipSync(Buffer.from(value, "base64"));
+  const sha = createHash("sha256").update(raw).digest("hex");
+  if (sha !== expectedSha) throw new Error(`${names.join(" + ")} integrity check failed`);
+  return JSON.parse(raw.toString("utf8"));
+}
+
 function sql(value) {
   if (value === null || value === undefined || value === "") return "NULL";
   if (typeof value === "number") return Number.isFinite(value) ? String(value) : "NULL";
@@ -30,7 +42,7 @@ function requiredText(value, fallback = "") {
 }
 
 const core = decodeSecret("RHAFF_SUPABASE_CORE_B64_GZ", EXPECTED.core);
-const visits1 = decodeSecret("RHAFF_SUPABASE_VISITS_1_B64_GZ", EXPECTED.visits1);
+const visits1 = decodeJoinedSecret(["RHAFF_SUPABASE_VISITS_1A_B64_GZ", "RHAFF_SUPABASE_VISITS_1B_B64_GZ"], EXPECTED.visits1);
 const visits2 = decodeSecret("RHAFF_SUPABASE_VISITS_2_B64_GZ", EXPECTED.visits2);
 const visits = [...visits1, ...visits2];
 

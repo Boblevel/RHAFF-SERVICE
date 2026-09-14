@@ -17,7 +17,8 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       RHAFF_SUPABASE_CORE_B64_GZ: ${{ secrets.RHAFF_SUPABASE_CORE_B64_GZ }}
-      RHAFF_SUPABASE_VISITS_1_B64_GZ: ${{ secrets.RHAFF_SUPABASE_VISITS_1_B64_GZ }}
+      RHAFF_SUPABASE_VISITS_1A_B64_GZ: ${{ secrets.RHAFF_SUPABASE_VISITS_1A_B64_GZ }}
+      RHAFF_SUPABASE_VISITS_1B_B64_GZ: ${{ secrets.RHAFF_SUPABASE_VISITS_1B_B64_GZ }}
       RHAFF_SUPABASE_VISITS_2_B64_GZ: ${{ secrets.RHAFF_SUPABASE_VISITS_2_B64_GZ }}
 
     steps:
@@ -40,7 +41,8 @@ jobs:
         run: |
           set -euo pipefail
           test -n "${RHAFF_SUPABASE_CORE_B64_GZ:-}"
-          test -n "${RHAFF_SUPABASE_VISITS_1_B64_GZ:-}"
+          test -n "${RHAFF_SUPABASE_VISITS_1A_B64_GZ:-}"
+          test -n "${RHAFF_SUPABASE_VISITS_1B_B64_GZ:-}"
           test -n "${RHAFF_SUPABASE_VISITS_2_B64_GZ:-}"
           echo "Migration secrets are present."
 
