@@ -271,6 +271,8 @@ async function health(env) {
       app_schema: appTable?.name === "app_wallets",
       storage: Boolean(env.PRODUCT_IMAGES),
       payment: Boolean(env.SASPAY_SECRET_KEY && env.SASPAY_WEBHOOK_SECRET),
+      assistant: Boolean(env.GROQ_API_KEY),
+      admin_images: Boolean(env.ADMIN_EMAILS),
       auth_url: AUTH_BASE_URL,
       email_password: true,
       google: Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),

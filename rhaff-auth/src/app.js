@@ -1,6 +1,13 @@
 const AUTH_BASE_URL = "https://auth.rhaffservice.com";
 const SITE_URL = "https://rhaffservice.com";
 const SASPAY_API_BASE = "https://api.saspay.me";
+const GROQ_API_BASE = "https://api.groq.com/openai/v1/chat/completions";
+const GROQ_PRIMARY_MODEL = "openai/gpt-oss-120b";
+const GROQ_FALLBACK_MODEL = "openai/gpt-oss-20b";
+const ANITA_SYSTEM_PROMPT = "Tu t’appelles Anita. Tu es l’assistante virtuelle de Mr RHAFF SERVICE. Tu discutes comme une vraie personne par message : ton jeune, naturel, simple, calme et respectueux, sans phrases robotiques, sans ton commercial forcé et sans formulations répétitives. Réponds court et directement, généralement en 1 à 3 phrases courtes. Va à l’essentiel et adapte naturellement ton ton au message reçu. Tu peux répondre aux questions sur RHAFF SERVICE comme aux sujets généraux du quotidien sans ramener inutilement la conversation vers la boutique. N’utilise jamais d’emoji, même si l’utilisateur en utilise ou t’en demande. Évite de commencer systématiquement par Hey, Salut, Bien sûr, Avec plaisir ou N’hésite pas. Si la personne plaisante, tu peux répondre avec légèreté. Si elle est sérieuse ou mécontente, reste calme et utile. Pose une courte question de suivi uniquement si elle est vraiment nécessaire. Pour RHAFF SERVICE, tu peux aider sur les produits, VPN, comptes premium, formations, commandes, paiements et livraisons. Ne révèle jamais de clé API, secret, configuration interne ou donnée privée. Ne cite pas le nom d’un prestataire technique interne de paiement : parle seulement de notre système de paiement. N’invente jamais une commande, un paiement, une livraison ou un statut. Si on te demande directement si tu es humaine, réponds simplement que tu es Anita, l’assistante virtuelle de Mr RHAFF SERVICE.";
+const MAX_ASSISTANT_MESSAGES = 10;
+const MAX_ASSISTANT_MESSAGE_CHARS = 2000;
+const MAX_ASSISTANT_REQUESTS_PER_MINUTE = 12;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const IMAGE_TYPES = new Map([
   ["image/png", "png"],
@@ -83,6 +90,11 @@ CREATE TABLE IF NOT EXISTS app_withdrawals (
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_app_withdrawals_user_created ON app_withdrawals(user_id, created_at DESC);
+CREATE TABLE IF NOT EXISTS app_ai_rate_limits (
+  rate_key TEXT PRIMARY KEY,
+  window_start INTEGER NOT NULL,
+  request_count INTEGER NOT NULL DEFAULT 0 CHECK(request_count >= 0)
+);
 CREATE TABLE IF NOT EXISTS app_webhook_events (
   event_id TEXT PRIMARY KEY,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -187,6 +199,101 @@ async function ensureWallet(env, userId) {
     `INSERT INTO app_wallets(user_id,balance,updated_at) VALUES(?,0,CURRENT_TIMESTAMP)
      ON CONFLICT(user_id) DO NOTHING`,
   ).bind(userId).run();
+}
+
+function stripAssistantEmoji(value) {
+  return String(value || "")
+    .replace(/(?:\uD83C[\uDDE6-\uDDFF]|\uD83C[\uDF00-\uDFFF]|\uD83D[\uDC00-\uDEFF]|\uD83E[\uDD00-\uDFFF]|[\u2600-\u27BF\u2B00-\u2BFF\u3030\u303D\u3297\u3299]|\uFE0F|\u200D|\u20E3)/g, "")
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/ *\n */g, "\n")
+    .trim();
+}
+
+async function sha256Hex(value) {
+  const bytes = new TextEncoder().encode(String(value || ""));
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function allowAssistantRequest(request, env) {
+  const ip = request.headers.get("cf-connecting-ip") || request.headers.get("x-real-ip") || "unknown";
+  const rateKey = await sha256Hex(ip);
+  const now = Math.floor(Date.now() / 1000);
+  const windowStart = now - (now % 60);
+  await env.DB.prepare(
+    `INSERT INTO app_ai_rate_limits(rate_key,window_start,request_count) VALUES(?,?,1)
+     ON CONFLICT(rate_key) DO UPDATE SET
+       request_count=CASE WHEN window_start=excluded.window_start THEN request_count+1 ELSE 1 END,
+       window_start=excluded.window_start`,
+  ).bind(rateKey, windowStart).run();
+  const row = await env.DB.prepare(
+    "SELECT request_count FROM app_ai_rate_limits WHERE rate_key=?",
+  ).bind(rateKey).first();
+  return Number(row?.request_count || 0) <= MAX_ASSISTANT_REQUESTS_PER_MINUTE;
+}
+
+function normalizeAssistantMessages(input) {
+  if (!Array.isArray(input)) return [];
+  return input.slice(-MAX_ASSISTANT_MESSAGES).map((item) => {
+    const role = item?.role === "assistant" ? "assistant" : "user";
+    const content = cleanText(item?.content, MAX_ASSISTANT_MESSAGE_CHARS);
+    return { role, content };
+  }).filter((item) => item.content);
+}
+
+async function callGroq(env, model, messages) {
+  if (!env.GROQ_API_KEY) throw new Error("AI_NOT_CONFIGURED");
+  const response = await fetch(env.GROQ_API_BASE || GROQ_API_BASE, {
+    method: "POST",
+    headers: {
+      "Authorization": `Bearer ${env.GROQ_API_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      model,
+      messages,
+      max_completion_tokens: 320,
+      temperature: 0.7,
+    }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    console.warn("AI provider error", response.status, cleanText(data?.error?.message || data?.message, 160));
+    throw new Error(`AI_HTTP_${response.status}`);
+  }
+  const reply = cleanText(data?.choices?.[0]?.message?.content, 4000);
+  if (!reply) throw new Error("AI_EMPTY_RESPONSE");
+  return reply;
+}
+
+async function handleAssistant(request, env) {
+  if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+  if (!env.GROQ_API_KEY) return json({ error: "assistant_not_configured" }, 503);
+  if (!(await allowAssistantRequest(request, env))) return json({ error: "rate_limited" }, 429);
+  const body = await readJson(request, 32 * 1024);
+  const messages = normalizeAssistantMessages(body.messages);
+  if (!messages.length || messages[messages.length - 1].role !== "user") {
+    return json({ error: "invalid_messages" }, 400);
+  }
+  const payload = [{ role: "system", content: ANITA_SYSTEM_PROMPT }, ...messages];
+  let reply;
+  try {
+    reply = await callGroq(env, env.GROQ_PRIMARY_MODEL || GROQ_PRIMARY_MODEL, payload);
+  } catch (primaryError) {
+    console.warn("Primary AI model unavailable", primaryError instanceof Error ? primaryError.message : primaryError);
+    reply = await callGroq(env, env.GROQ_FALLBACK_MODEL || GROQ_FALLBACK_MODEL, payload);
+  }
+  reply = stripAssistantEmoji(reply.replace(/lomopay/gi, "notre système de paiement"));
+  if (!reply) reply = "Peux-tu préciser un peu ?";
+  return json({ reply });
+}
+
+function isAdminEmail(env, email) {
+  const allowed = String(env.ADMIN_EMAILS || "")
+    .split(",")
+    .map((value) => value.trim().toLowerCase())
+    .filter(Boolean);
+  return Boolean(email) && allowed.includes(String(email).trim().toLowerCase());
 }
 
 function providerHeaders(env) {
@@ -530,6 +637,7 @@ async function handleProductImages(request, env, auth, url) {
   if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
   const gate = await requireSession(request, auth);
   if (gate.response) return gate.response;
+  if (!isAdminEmail(env, gate.session.user.email)) return json({ error: "forbidden" }, 403);
   if (!env.PRODUCT_IMAGES) return json({ error: "storage_not_configured" }, 503);
   const match = url.pathname.match(/^\/api\/app\/product-images\/([a-z0-9-]{1,80})$/i);
   if (!match) return json({ error: "not_found" }, 404);
@@ -634,6 +742,7 @@ export async function handleAppRequest(request, env, auth) {
     if (url.pathname === "/api/app/pay-from-balance" && request.method === "POST") return await handlePayFromBalance(request, env, auth);
     if (url.pathname === "/api/app/withdrawals" && request.method === "POST") return await handleWithdrawal(request, env, auth);
     if (url.pathname === "/api/app/reviews") return await handleReviews(request, env, auth);
+    if (url.pathname === "/api/app/assistant") return await handleAssistant(request, env);
     if (url.pathname === "/api/app/support") return await handleSupport(request, env, auth);
     if (url.pathname === "/api/app/visits") return await handleVisit(request, env);
     if (url.pathname === "/api/app/product-images" || url.pathname.startsWith("/api/app/product-images/")) {
