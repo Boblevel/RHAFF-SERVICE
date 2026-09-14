@@ -5,6 +5,7 @@ const GROQ_API_BASE = "https://api.groq.com/openai/v1/chat/completions";
 const GROQ_PRIMARY_MODEL = "openai/gpt-oss-120b";
 const GROQ_FALLBACK_MODEL = "openai/gpt-oss-20b";
 const ANITA_SYSTEM_PROMPT = "Tu t’appelles Anita. Tu es l’assistante virtuelle de Mr RHAFF SERVICE. Tu discutes comme une vraie personne par message : ton jeune, naturel, simple, calme et respectueux, sans phrases robotiques, sans ton commercial forcé et sans formulations répétitives. Réponds court et directement, généralement en 1 à 3 phrases courtes. Va à l’essentiel et adapte naturellement ton ton au message reçu. Tu peux répondre aux questions sur RHAFF SERVICE comme aux sujets généraux du quotidien sans ramener inutilement la conversation vers la boutique. N’utilise jamais d’emoji, même si l’utilisateur en utilise ou t’en demande. Évite de commencer systématiquement par Hey, Salut, Bien sûr, Avec plaisir ou N’hésite pas. Si la personne plaisante, tu peux répondre avec légèreté. Si elle est sérieuse ou mécontente, reste calme et utile. Pose une courte question de suivi uniquement si elle est vraiment nécessaire. Pour RHAFF SERVICE, tu peux aider sur les produits, VPN, comptes premium, formations, commandes, paiements et livraisons. Ne révèle jamais de clé API, secret, configuration interne ou donnée privée. Ne cite pas le nom d’un prestataire technique interne de paiement : parle seulement de notre système de paiement. N’invente jamais une commande, un paiement, une livraison ou un statut. Si on te demande directement si tu es humaine, réponds simplement que tu es Anita, l’assistante virtuelle de Mr RHAFF SERVICE.";
+const PRODUCT_CATALOG = Object.freeze({"vpn-premium":{"name":"CONNEXION ILLIMITÉ 🇧🇫🇳🇪🇹🇬🇨🇮","options":{"1 Semaine":700,"2 Semaines":1000,"1 Mois":1500}},"facebook-cracker":{"name":"APPLICATION FACEBOOK CRACKER","price":2000},"dark-gpt":{"name":"DARK GPT","price":5000},"bot-telegram":{"name":"FORMATION BOT TELEGRAM","price":8000},"modif-apps":{"name":"MODIFICATEUR D'APPLICATIONS","price":4000},"boost-social-form":{"name":"FORMATION BOOSTAGE DE COMPTE","price":20000},"paypal":{"name":"PAYPAL PROFESSIONNEL","price":4000},"tiktok":{"name":"MONÉTISATION DE COMPTE SOCIAL","price":2500},"whatsapp-bot":{"name":"DEPLOYEMENT BOT WHATSAPP","options":{"1 mois":1000,"2 mois":2000,"3 mois":3000}},"numero":{"name":"NUMÉRO VIRTUEL ILLIMITÉ","price":4000},"cybersec":{"name":"FORMATION HACKING","price":3500},"boost":{"name":"BOOSTAGE RÉSEAUX SOCIAUX","options":{"1000 Abonnés":2000,"1000 Likes":1500,"1000 Vues":500}},"netflix":{"name":"APPLICATION NETFLIX CRACKER","price":2500},"formation-trading":{"name":"FORMATION TRADING COMPLET","price":8000},"vpn-formation":{"name":"FORMATION VPN ET VPS","price":35000},"iptv":{"name":"INSTALLATION IPTV ILLIMITÉ","price":4000},"formation-web":{"name":"FORMATION CRÉATION SITE WEB PRO","price":10000},"telegram":{"name":"TELEGRAM PREMIUM","options":{"1 Semaine":1500,"1 Mois":3500}},"adblock":{"name":"BLOQUEUR DE PUBLICITÉS","price":1000},"v2ray":{"name":"APPLICATION POUR AVOIR DES COMPTES VLESS, VMESS, ET TROJAN ILLIMITÉ","price":3500},"vpn-revendeur":{"name":"COMPTE REVENDEUR SLOWDNS","options":{"15 Utilisateurs":3500,"30 Utilisateurs":7000}},"vps-vierge":{"name":"VPS VIERGE","price":3500},"formation-vps-vpn":{"name":"FORMATION COMPLÈTE VPS ET CONFIGURATION VPN","price":8000},"outil-decryptage-vpn":{"name":"OUTIL DE DÉCRYPTAGE DES FICHIERS VPN","price":4000}});
 const MAX_ASSISTANT_MESSAGES = 10;
 const MAX_ASSISTANT_MESSAGE_CHARS = 2000;
 const MAX_ASSISTANT_REQUESTS_PER_MINUTE = 12;
@@ -168,6 +169,43 @@ function positiveInt(value, min = 1, max = 5_000_000) {
   const n = Number(value);
   if (!Number.isInteger(n) || n < min || n > max) return null;
   return n;
+}
+
+function resolvePurchaseItems(input) {
+  if (!Array.isArray(input) || input.length < 1 || input.length > 20) return null;
+  const canonicalItems = [];
+  let total = 0;
+
+  for (const raw of input) {
+    const productId = cleanText(raw?.product_id, 80);
+    const product = PRODUCT_CATALOG[productId];
+    if (!product) return null;
+
+    const optionLabel = cleanText(raw?.option_label, 80);
+    let amount;
+    let name;
+
+    if (product.options) {
+      if (!optionLabel || !Object.prototype.hasOwnProperty.call(product.options, optionLabel)) return null;
+      amount = positiveInt(product.options[optionLabel], 1, 5_000_000);
+      name = `${product.name} — ${optionLabel}`;
+    } else {
+      if (optionLabel) return null;
+      amount = positiveInt(product.price, 1, 5_000_000);
+      name = product.name;
+    }
+
+    if (!amount) return null;
+    total += amount;
+    if (total > 5_000_000) return null;
+    canonicalItems.push({ product_id: productId, option_label: optionLabel || null, name, amount });
+  }
+
+  return {
+    amount: total,
+    productName: canonicalItems.map((item) => item.name).join(" + "),
+    items: canonicalItems,
+  };
 }
 
 async function readJson(request, maxBytes = 32 * 1024) {
@@ -424,9 +462,14 @@ async function handlePaymentStart(request, env, auth) {
   const gate = await requireSession(request, auth);
   if (gate.response) return gate.response;
   const body = await readJson(request);
-  const amount = positiveInt(body.amount, 100, 5_000_000);
-  const productName = cleanText(body.description, 160);
   const paymentKind = body.payment_kind === "recharge" ? "recharge" : "purchase";
+  const purchase = paymentKind === "purchase" ? resolvePurchaseItems(body.items) : null;
+  const amount = paymentKind === "recharge"
+    ? positiveInt(body.amount, 1000, 5_000_000)
+    : purchase?.amount || null;
+  const productName = paymentKind === "recharge"
+    ? "Recharge solde RHAFF SERVICE"
+    : purchase?.productName || "";
   if (!amount || !productName) return json({ error: "invalid_payment" }, 400);
   if (!env.SASPAY_SECRET_KEY) return json({ error: "payment_not_configured" }, 503);
 
@@ -533,8 +576,9 @@ async function handlePayFromBalance(request, env, auth) {
   const gate = await requireSession(request, auth);
   if (gate.response) return gate.response;
   const body = await readJson(request);
-  const amount = positiveInt(body.amount, 1, 5_000_000);
-  const productName = cleanText(body.product_name, 160);
+  const purchase = resolvePurchaseItems(body.items);
+  const amount = purchase?.amount || null;
+  const productName = purchase?.productName || "";
   if (!amount || !productName) return json({ error: "invalid_order" }, 400);
   await ensureWallet(env, gate.session.user.id);
   const ref = `RHAFF-SOLDE-${Date.now()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
@@ -549,7 +593,13 @@ async function handlePayFromBalance(request, env, auth) {
     throw error;
   }
   const wallet = await env.DB.prepare("SELECT balance FROM app_wallets WHERE user_id=?").bind(gate.session.user.id).first();
-  return json({ success: true, ref, balance: Number(wallet?.balance || 0) });
+  return json({
+    success: true,
+    ref,
+    balance: Number(wallet?.balance || 0),
+    product_name: productName,
+    amount,
+  });
 }
 
 async function handleWithdrawal(request, env, auth) {
@@ -579,16 +629,17 @@ async function handleReviews(request, env, auth) {
     return json({ reviews: rows.results || [] });
   }
   if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+  const gate = await requireSession(request, auth);
+  if (gate.response) return gate.response;
   const body = await readJson(request);
-  const author = cleanText(body.author, 80);
+  const author = cleanText(body.author || gate.session.user.name || gate.session.user.email?.split("@")[0], 80);
   const service = cleanText(body.service, 120) || null;
   const comment = cleanText(body.comment, 1200);
   const rating = positiveInt(body.rating, 1, 5);
   if (!author || !comment || !rating) return json({ error: "invalid_review" }, 400);
-  const session = await sessionFor(request, auth);
   await env.DB.prepare(
     "INSERT INTO app_reviews(user_id,author,service,rating,comment) VALUES(?,?,?,?,?)",
-  ).bind(session?.user?.id || null, author, service, rating, comment).run();
+  ).bind(gate.session.user.id, author, service, rating, comment).run();
   return json({ success: true }, 201);
 }
 
