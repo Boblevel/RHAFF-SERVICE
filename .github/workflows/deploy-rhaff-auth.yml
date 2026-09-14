@@ -110,7 +110,7 @@ jobs:
               }
             ],
             "vars": {
-              "SASPAY_API_BASE": "https://api.saspay.me",
+              "SASPAY_API_BASE": "https://api.saspay.me/api/v1",
               "SASPAY_COUNTRY": "BF",
               "GROQ_API_BASE": "https://api.groq.com/openai/v1/chat/completions",
               "GROQ_PRIMARY_MODEL": "openai/gpt-oss-120b",

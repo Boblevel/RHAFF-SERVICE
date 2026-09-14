@@ -1,6 +1,6 @@
 const AUTH_BASE_URL = "https://auth.rhaffservice.com";
 const SITE_URL = "https://rhaffservice.com";
-const SASPAY_API_BASE = "https://api.saspay.me";
+const SASPAY_API_BASE = "https://api.saspay.me/api/v1";
 const GROQ_API_BASE = "https://api.groq.com/openai/v1/chat/completions";
 const GROQ_PRIMARY_MODEL = "openai/gpt-oss-120b";
 const GROQ_FALLBACK_MODEL = "openai/gpt-oss-20b";
@@ -342,8 +342,25 @@ function providerHeaders(env) {
   };
 }
 
+function sasPayApiBase(env) {
+  return String(env.SASPAY_API_BASE || SASPAY_API_BASE).replace(/\/+$/, "");
+}
+
+function unwrapSasPayData(data) {
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    throw new Error("Réponse SasPay invalide");
+  }
+  if (data.data !== undefined && data.data !== null) {
+    if (!data.data || typeof data.data !== "object" || Array.isArray(data.data)) {
+      throw new Error("Réponse SasPay invalide (data)");
+    }
+    return data.data;
+  }
+  return data;
+}
+
 async function createSasPayCheckout(env, payment) {
-  const response = await fetch(`${env.SASPAY_API_BASE || SASPAY_API_BASE}/checkout-sessions/`, {
+  const response = await fetch(`${sasPayApiBase(env)}/checkout-sessions/`, {
     method: "POST",
     headers: providerHeaders(env),
     body: JSON.stringify({
@@ -365,20 +382,21 @@ async function createSasPayCheckout(env, payment) {
   if (!response.ok) {
     throw new Error(cleanText(data?.message || data?.error || data?.detail || `SasPay HTTP ${response.status}`, 300));
   }
-  if (!data?.id || !data?.checkout_url) throw new Error("Réponse SasPay incomplète");
-  return data;
+  const payload = unwrapSasPayData(data);
+  if (!payload?.id || !payload?.checkout_url) throw new Error("Réponse SasPay incomplète");
+  return payload;
 }
 
 async function getSasPayCheckout(env, providerId) {
   const response = await fetch(
-    `${env.SASPAY_API_BASE || SASPAY_API_BASE}/checkout-sessions/${encodeURIComponent(providerId)}/`,
+    `${sasPayApiBase(env)}/checkout-sessions/${encodeURIComponent(providerId)}/`,
     { headers: providerHeaders(env) },
   );
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     throw new Error(cleanText(data?.message || data?.error || data?.detail || `SasPay HTTP ${response.status}`, 300));
   }
-  return data;
+  return unwrapSasPayData(data);
 }
 
 function mapProviderStatus(value) {
