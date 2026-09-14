@@ -19,7 +19,8 @@ jobs:
       RHAFF_SUPABASE_CORE_B64_GZ: ${{ secrets.RHAFF_SUPABASE_CORE_B64_GZ }}
       RHAFF_SUPABASE_VISITS_1A_B64_GZ: ${{ secrets.RHAFF_SUPABASE_VISITS_1A_B64_GZ }}
       RHAFF_SUPABASE_VISITS_1B_B64_GZ: ${{ secrets.RHAFF_SUPABASE_VISITS_1B_B64_GZ }}
-      RHAFF_SUPABASE_VISITS_2_B64_GZ: ${{ secrets.RHAFF_SUPABASE_VISITS_2_B64_GZ }}
+      RHAFF_SUPABASE_VISITS_2A_B64_GZ: ${{ secrets.RHAFF_SUPABASE_VISITS_2A_B64_GZ }}
+      RHAFF_SUPABASE_VISITS_2B_B64_GZ: ${{ secrets.RHAFF_SUPABASE_VISITS_2B_B64_GZ }}
 
     steps:
       - name: Checkout
@@ -43,7 +44,8 @@ jobs:
           test -n "${RHAFF_SUPABASE_CORE_B64_GZ:-}"
           test -n "${RHAFF_SUPABASE_VISITS_1A_B64_GZ:-}"
           test -n "${RHAFF_SUPABASE_VISITS_1B_B64_GZ:-}"
-          test -n "${RHAFF_SUPABASE_VISITS_2_B64_GZ:-}"
+          test -n "${RHAFF_SUPABASE_VISITS_2A_B64_GZ:-}"
+          test -n "${RHAFF_SUPABASE_VISITS_2B_B64_GZ:-}"
           echo "Migration secrets are present."
 
       - name: Resolve existing D1 database

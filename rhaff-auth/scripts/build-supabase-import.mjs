@@ -43,7 +43,7 @@ function requiredText(value, fallback = "") {
 
 const core = decodeSecret("RHAFF_SUPABASE_CORE_B64_GZ", EXPECTED.core);
 const visits1 = decodeJoinedSecret(["RHAFF_SUPABASE_VISITS_1A_B64_GZ", "RHAFF_SUPABASE_VISITS_1B_B64_GZ"], EXPECTED.visits1);
-const visits2 = decodeSecret("RHAFF_SUPABASE_VISITS_2_B64_GZ", EXPECTED.visits2);
+const visits2 = decodeJoinedSecret(["RHAFF_SUPABASE_VISITS_2A_B64_GZ", "RHAFF_SUPABASE_VISITS_2B_B64_GZ"], EXPECTED.visits2);
 const visits = [...visits1, ...visits2];
 
 if (core?.format !== "rhaff-supabase-core-v1") throw new Error("Unexpected core migration format");
