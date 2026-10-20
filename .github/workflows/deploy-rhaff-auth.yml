@@ -40,7 +40,7 @@ jobs:
         run: npm install --no-audit --no-fund
 
       - name: Syntax check
-        run: npm run check
+        run: npm run check && node --check src/entry.js
 
       - name: Resolve existing D1 database
         id: d1
@@ -93,9 +93,11 @@ jobs:
           cat > wrangler.jsonc <<EOF
           {
             "name": "rhaff-auth",
-            "main": "src/index.js",
+            "main": "src/entry.js",
             "compatibility_date": "2026-09-13",
             "compatibility_flags": ["nodejs_compat"],
+            "observability": { "enabled": true },
+            "upload_source_maps": true,
             "d1_databases": [
               {
                 "binding": "DB",
@@ -185,6 +187,26 @@ jobs:
 
       - name: Final deploy after secret updates
         run: npx wrangler deploy --config wrangler.jsonc
+
+      - name: Verify production runtime before migrations
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 8); do
+            http_code="$(curl --show-error --silent --max-time 12 -H "Authorization: Bearer $MIGRATION_TOKEN" --output /tmp/rhaff-preflight.json --write-out '%{http_code}' https://auth.rhaffservice.com/health || true)"
+            if [ "$http_code" = "200" ]; then
+              node -e "const d=JSON.parse(require('fs').readFileSync('/tmp/rhaff-preflight.json')); if(d.database!==true)process.exit(1)"
+              echo 'Worker runtime and D1 SELECT 1: OK'
+              break
+            fi
+            echo "Worker readiness HTTP $http_code (attempt $attempt/8)"
+            if [ "$attempt" = 8 ]; then
+              echo 'ERROR: production Worker is not ready; no migration attempted.'
+              cat /tmp/rhaff-preflight.json || true
+              exit 1
+            fi
+            sleep 4
+          done
 
       - name: Apply Better Auth and application D1 migrations
         shell: bash

@@ -247,11 +247,22 @@ async function migrate(request, env) {
     return json({ error: "not_found" }, 404);
   }
 
-  const auth = getAuth(env);
-  const { runMigrations } = await getMigrations(auth.options);
-  await runMigrations();
-  await migrateAppSchema(env);
-  return json({ ok: true, migration: "applied", app_schema: true });
+  let stage = "better_auth";
+  try {
+    const auth = getAuth(env);
+    const { runMigrations } = await getMigrations(auth.options);
+    await runMigrations();
+    stage = "app_schema";
+    await migrateAppSchema(env);
+    return json({ ok: true, migration: "applied", app_schema: true });
+  } catch (error) {
+    // Only reachable with the migration bearer token. Never log credentials.
+    const name = error instanceof Error ? error.name : "Error";
+    const message = error instanceof Error ? error.message : String(error);
+    console.error("RHAFF migration failed", stage, name, message);
+    return json({ ok: false, error: "migration_failed", stage, name,
+      detail: message.slice(0, 240) }, 500);
+  }
 }
 
 async function health(env) {
