@@ -1,0 +1,82 @@
+name: Diagnose rhaff-auth startup (local only)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    defaults:
+      run:
+        working-directory: rhaff-auth
+
+    steps:
+      - name: Checkout current code
+        uses: actions/checkout@v4
+
+      - name: Install Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install pinned application dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Check JavaScript syntax
+        run: npm run check
+
+      - name: Reproduce Worker startup WITHOUT production access
+        shell: bash
+        run: |
+          set -uo pipefail
+          # This config uses only LOCAL bindings. No Cloudflare token is supplied.
+          cat > .rhaff-diagnostic-wrangler.json <<'JSON'
+          {
+            "name": "rhaff-auth-diagnostic-local",
+            "main": "src/index.js",
+            "compatibility_date": "2026-09-13",
+            "compatibility_flags": ["nodejs_compat"],
+            "d1_databases": [{
+              "binding": "DB",
+              "database_name": "rhaff-local-diagnostic-db",
+              "database_id": "00000000-0000-0000-0000-000000000001"
+            }],
+            "r2_buckets": [{
+              "binding": "PRODUCT_IMAGES",
+              "bucket_name": "rhaff-local-diagnostic-images"
+            }]
+          }
+          JSON
+
+          npx wrangler dev --local --config .rhaff-diagnostic-wrangler.json \
+            --ip 127.0.0.1 --port 8787 --log-level debug \
+            > /tmp/rhaff-startup.log 2>&1 &
+          dev_pid=$!
+          trap 'kill "$dev_pid" 2>/dev/null || true; rm -f .rhaff-diagnostic-wrangler.json' EXIT
+
+          http_code=000
+          for attempt in $(seq 1 45); do
+            http_code=$(curl --silent --max-time 3 --output /tmp/rhaff-root.txt \
+              --write-out '%{http_code}' http://127.0.0.1:8787/ 2>/dev/null || true)
+            if [ "$http_code" != 000 ] && [ -n "$http_code" ]; then break; fi
+            if ! kill -0 "$dev_pid" 2>/dev/null; then break; fi
+            sleep 2
+          done
+
+          echo '========== DIAGNOSTIC RHAFF =========='
+          echo "Root route HTTP status: ${http_code:-000}"
+          echo '--- Response body (first 600 bytes) ---'
+          if [ -f /tmp/rhaff-root.txt ]; then head -c 600 /tmp/rhaff-root.txt; echo; fi
+          echo '--- Wrangler / workerd startup logs (last 240 lines) ---'
+          tail -n 240 /tmp/rhaff-startup.log || true
+          echo '========== END DIAGNOSTIC =========='
+
+          if [ "$http_code" != 200 ]; then
+            echo 'Local startup failed. Look for exception/stack trace above.'
+            exit 1
+          fi
+          echo 'Local startup passed. Production failure needs a separate investigation.'
