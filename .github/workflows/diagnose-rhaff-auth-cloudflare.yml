@@ -1,0 +1,165 @@
+name: Diagnose rhaff-auth on Cloudflare (isolated)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rhaff-auth-isolated-diagnostic
+  cancel-in-progress: false
+
+jobs:
+  cloudflare-isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: rhaff-auth
+    env:
+      CI: 'true'
+      WRANGLER_SEND_METRICS: 'false'
+
+    steps:
+      - name: Checkout current code
+        uses: actions/checkout@v4
+
+      - name: Install Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install existing dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Check existing JavaScript syntax
+        run: npm run check
+
+      - name: Test two temporary Cloudflare remote previews (no production bindings)
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${CLOUDFLARE_API_TOKEN:-}" || -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]]; then
+            echo 'Missing GitHub Cloudflare credentials. Nothing was deployed.'
+            exit 1
+          fi
+
+          # No application secrets, D1, R2, routes, custom domains, or migrations.
+          # This creates only temporary remote *development* previews, not deployments.
+          cat > .rhaff-isolated-control.mjs <<'JS'
+          export default {
+            fetch() {
+              return Response.json({ok: true, service: 'rhaff-isolated-control'});
+            }
+          };
+          JS
+
+          cat > .rhaff-isolated-control.json <<JSON
+          {
+            "name": "rhaff-isolated-control-${GITHUB_RUN_ID}",
+            "main": ".rhaff-isolated-control.mjs",
+            "compatibility_date": "2026-09-13",
+            "compatibility_flags": ["nodejs_compat"],
+            "workers_dev": false
+          }
+          JSON
+
+          cat > .rhaff-isolated-app.json <<JSON
+          {
+            "name": "rhaff-isolated-app-${GITHUB_RUN_ID}",
+            "main": "src/index.js",
+            "compatibility_date": "2026-09-13",
+            "compatibility_flags": ["nodejs_compat"],
+            "workers_dev": false
+          }
+          JSON
+
+          node -e "for (const f of ['.rhaff-isolated-control.json','.rhaff-isolated-app.json']) { const c=require('fs').readFileSync(f,'utf8'); const v=JSON.parse(c); if(v.d1_databases || v.r2_buckets || v.routes || v.route || v.vars || v.name==='rhaff-auth') process.exit(1); } console.log('Isolation config: validated');"
+
+          dev_pid=''
+          cleanup() {
+            if [[ -n "$dev_pid" ]]; then
+              kill "$dev_pid" 2>/dev/null || true
+              wait "$dev_pid" 2>/dev/null || true
+            fi
+            rm -f .rhaff-isolated-control.mjs .rhaff-isolated-control.json .rhaff-isolated-app.json
+          }
+          trap cleanup EXIT
+
+          run_preview() {
+            local label="$1" config="$2" port="$3" expected="$4"
+            local logfile="${RUNNER_TEMP}/rhaff-${label}-remote.log"
+            local bodyfile="${RUNNER_TEMP}/rhaff-${label}-body.json"
+            local http_code='000' found=1
+
+            echo "=== ${label}: temporary Cloudflare remote preview ==="
+            npx wrangler dev --remote --config "$config" \
+              --ip 127.0.0.1 --port "$port" --log-level info \
+              > "$logfile" 2>&1 &
+            dev_pid=$!
+
+            for attempt in $(seq 1 60); do
+              http_code=$(curl --silent --max-time 4 --connect-timeout 2 \
+                --output "$bodyfile" --write-out '%{http_code}' \
+                "http://127.0.0.1:${port}/" 2>/dev/null || true)
+              if [[ "$http_code" == '200' ]]; then
+                if node --input-type=module - "$bodyfile" "$expected" <<'JS'
+          import fs from 'node:fs';
+          try {
+            const data = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+            process.exit(data.ok === true && data.service === process.argv[3] ? 0 : 1);
+          } catch { process.exit(1); }
+          JS
+                then
+                  found=0
+                  break
+                fi
+              elif [[ "$http_code" == '500' ]]; then
+                break
+              fi
+              if ! kill -0 "$dev_pid" 2>/dev/null; then break; fi
+              sleep 2
+            done
+
+            echo "${label} HTTP: ${http_code:-000}"
+            echo "${label} expected service: ${expected}"
+            if [[ -f "$bodyfile" ]]; then
+              echo "--- ${label}: HTTP response (first 450 bytes) ---"
+              head -c 450 "$bodyfile" || true
+              echo
+            fi
+            echo "--- ${label}: Wrangler remote logs (last 100 lines) ---"
+            tail -n 100 "$logfile" || true
+            if [[ "$found" -eq 0 ]]; then
+              echo "RESULT_${label}=PASS"
+            else
+              echo "RESULT_${label}=FAIL"
+            fi
+
+            kill "$dev_pid" 2>/dev/null || true
+            wait "$dev_pid" 2>/dev/null || true
+            dev_pid=''
+            return "$found"
+          }
+
+          control=FAIL
+          app=FAIL
+          if run_preview CONTROL .rhaff-isolated-control.json 8787 rhaff-isolated-control; then control=PASS; fi
+          if run_preview APPLICATION .rhaff-isolated-app.json 8788 rhaff-auth; then app=PASS; fi
+
+          echo '========== RHAFF CLOUDFLARE ISOLATED DIAGNOSIS =========='
+          echo "CONTROL=$control"
+          echo "APPLICATION=$app"
+          if [[ "$control" == PASS && "$app" == PASS ]]; then
+            echo 'Cloudflare remote startup works without production bindings. Investigate production Worker configuration/bindings/routing separately.'
+          elif [[ "$control" == PASS ]]; then
+            echo 'Control works but application fails. Investigate application imports/dependencies in Cloudflare runtime.'
+          else
+            echo 'Cloudflare remote control also failed. Investigate preview authorization, connectivity and Cloudflare remote runtime before app changes.'
+          fi
+          echo 'No production routes, data, secrets or deployments were modified.'
+          [[ "$control" == PASS && "$app" == PASS ]]
