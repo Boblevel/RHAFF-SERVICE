@@ -1,0 +1,144 @@
+name: Diagnose deployed rhaff-auth without production bindings
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rhaff-auth-shadow-deployment-diagnostic
+  cancel-in-progress: false
+
+jobs:
+  diagnose-shadow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: rhaff-auth
+    env:
+      CI: 'true'
+      WRANGLER_SEND_METRICS: 'false'
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+    steps:
+      - name: Checkout current files
+        uses: actions/checkout@v6
+
+      - name: Install Node.js 22
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+
+      - name: Install existing dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Check existing JavaScript syntax
+        run: npm run check && node --check src/entry.js
+
+      - name: Deploy and test separate temporary Worker (no D1, R2 or secrets)
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${CLOUDFLARE_API_TOKEN:?Missing CLOUDFLARE_API_TOKEN}"
+          : "${CLOUDFLARE_ACCOUNT_ID:?Missing CLOUDFLARE_ACCOUNT_ID}"
+
+          NAME="rhaff-diag-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          [[ "$NAME" =~ ^rhaff-diag-[0-9]+-[0-9]+$ ]] || exit 1
+          CONFIG='.rhaff-shadow-diagnostic.json'
+          LOG="${RUNNER_TEMP}/rhaff-shadow-deploy.log"
+          BODY="${RUNNER_TEMP}/rhaff-shadow-response.txt"
+          deployed=0
+
+          cleanup() {
+            local exit_code=$?
+            trap - EXIT
+            rm -f "$CONFIG"
+            if [[ "$deployed" -eq 1 ]]; then
+              echo '=== Delete ONLY the unique temporary diagnostic Worker ==='
+              local delete_response
+              delete_response=$(curl --silent --show-error --max-time 30 -X DELETE \
+                -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+                "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/scripts/${NAME}?force=true") || delete_response='{}'
+              if printf '%s' "$delete_response" | jq -e '.success == true' >/dev/null; then
+                echo "Temporary Worker ${NAME} deleted successfully."
+              else
+                echo "WARNING: Could not confirm deletion of temporary Worker ${NAME}."
+                echo 'Delete that exact diagnostic Worker in Cloudflare; NEVER delete rhaff-auth.'
+                exit_code=1
+              fi
+            fi
+            exit "$exit_code"
+          }
+          trap cleanup EXIT
+
+          cat > "$CONFIG" <<JSON
+          {
+            "name": "$NAME",
+            "main": "src/entry.js",
+            "compatibility_date": "2026-09-13",
+            "compatibility_flags": ["nodejs_compat"],
+            "workers_dev": true,
+            "preview_urls": false
+          }
+          JSON
+
+          node --input-type=module - "$CONFIG" "$NAME" <<'JS'
+          import fs from 'node:fs';
+          const cfg = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+          if (cfg.name !== process.argv[3] || cfg.name === 'rhaff-auth' ||
+              cfg.workers_dev !== true || cfg.main !== 'src/entry.js' ||
+              cfg.route || cfg.routes || cfg.d1_databases || cfg.r2_buckets ||
+              cfg.vars || cfg.secrets || cfg.env) {
+            throw new Error('Isolation config refused');
+          }
+          console.log('Temporary deployment config validated, no production bindings.');
+          JS
+
+          echo '=== Deploying an independent temporary Worker, never rhaff-auth ==='
+          if ! npx wrangler deploy --config "$CONFIG" > "$LOG" 2>&1; then
+            echo 'Temporary deployment failed; inspect Wrangler output:'
+            tail -n 90 "$LOG"
+            # If Wrangler uploaded before failing, try cleanup using the unique name.
+            deployed=1
+            exit 1
+          fi
+          deployed=1
+          echo "Temporary Worker deployed: ${NAME}"
+
+          SUB=$(curl --silent --show-error --fail --max-time 20 \
+            -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+            "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/subdomain" \
+            | jq -r '.result.subdomain // empty')
+          [[ "$SUB" =~ ^[a-zA-Z0-9-]+$ ]] || { echo 'Invalid or missing workers.dev subdomain'; exit 1; }
+          URL="https://${NAME}.${SUB}.workers.dev/"
+
+          echo '=== HTTP root test on temporary deployed Worker ==='
+          STATUS=000
+          for attempt in $(seq 1 12); do
+            STATUS=$(curl --silent --show-error --max-time 10 \
+              --output "$BODY" --write-out '%{http_code}' \
+              "$URL" || true)
+            if [[ "$STATUS" == '200' || "$STATUS" == '500' ]]; then break; fi
+            sleep 3
+          done
+          echo "SHADOW_HTTP=$STATUS"
+          echo '--- HTTP response (first 400 bytes) ---'
+          head -c 400 "$BODY" 2>/dev/null || true
+          echo
+          if [[ "$STATUS" != '200' ]]; then
+            echo 'SHADOW=FAIL — a real deployed Worker fails even without production bindings.'
+            exit 1
+          fi
+
+          node --input-type=module - "$BODY" <<'JS'
+          import fs from 'node:fs';
+          const body = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+          if (body.ok !== true || body.service !== 'rhaff-auth') {
+            throw new Error('Unexpected Worker response');
+          }
+          JS
+          echo 'SHADOW=PASS — a real deployed Worker starts without production bindings.'
+          echo 'Production Worker, secrets, routes, D1 and R2 were NOT modified.'
