@@ -107,70 +107,52 @@ jobs:
           EOF
           node -e "JSON.parse(require('fs').readFileSync('wrangler.jsonc','utf8')); console.log('wrangler.jsonc OK')"
 
-      - name: Deploy Worker
-        run: npx wrangler deploy --config wrangler.jsonc
-
-      - name: Ensure persistent Better Auth secret
+      - name: Prepare one atomic secret deployment
         shell: bash
         run: |
           set -euo pipefail
-          npx wrangler secret list --name rhaff-auth --config wrangler.jsonc --format json > .worker-secrets.json
-          if node --input-type=module <<'NODE'
+          # This secret signs existing client sessions and must NEVER be regenerated.
+          npx wrangler secret list --name rhaff-auth --config wrangler.jsonc --format json > "$RUNNER_TEMP/rhaff-existing-secret-names.json"
+          node --input-type=module <<'NODE'
           import fs from 'node:fs';
-          const items = JSON.parse(fs.readFileSync('.worker-secrets.json', 'utf8'));
-          process.exit(Array.isArray(items) && items.some((item) => item?.name === 'BETTER_AUTH_SECRET') ? 0 : 1);
-          NODE
-          then
-            echo 'BETTER_AUTH_SECRET already exists; keeping the current value.'
-          else
-            AUTH_SECRET="$(openssl rand -hex 48)"
-            printf '%s' "$AUTH_SECRET" | npx wrangler secret put BETTER_AUTH_SECRET --name rhaff-auth --config wrangler.jsonc
-            unset AUTH_SECRET
-            echo 'BETTER_AUTH_SECRET created once and stored as a Worker secret.'
-          fi
-          rm -f .worker-secrets.json
-
-      - name: Sync configured application secrets
-        shell: bash
-        run: |
-          set -euo pipefail
-          sync_secret() {
-            local name="$1"
-            local value="${!name:-}"
-            if [ -n "$value" ]; then
-              printf '%s' "$value" | npx wrangler secret put "$name" --name rhaff-auth --config wrangler.jsonc >/dev/null
-              echo "$name synced."
-            else
-              echo "$name not present in GitHub Secrets; keeping any existing Worker value."
-            fi
+          const names = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + '/rhaff-existing-secret-names.json', 'utf8'));
+          if (!Array.isArray(names) || !names.some(s => s?.name === 'BETTER_AUTH_SECRET')) {
+            console.error('STOP: BETTER_AUTH_SECRET not found; preserving client sessions requires an existing secret.');
+            process.exit(1);
           }
-          for name in \
-            GROQ_API_KEY \
-            SASPAY_SECRET_KEY \
-            SASPAY_WEBHOOK_SECRET \
-            GOOGLE_CLIENT_ID \
-            GOOGLE_CLIENT_SECRET \
-            FACEBOOK_CLIENT_ID \
-            FACEBOOK_CLIENT_SECRET \
-            RESEND_API_KEY \
-            EMAIL_FROM \
-            ADMIN_EMAILS
-          do
-            sync_secret "$name"
-          done
+          console.log('BETTER_AUTH_SECRET exists: value will remain unchanged.');
+          NODE
 
-      - name: Prepare migration token before final deploy
+          export MIGRATION_TOKEN="$(openssl rand -hex 32)"
+          echo "::add-mask::$MIGRATION_TOKEN"
+          printf 'MIGRATION_TOKEN=%s\n' "$MIGRATION_TOKEN" >> "$GITHUB_ENV"
+
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          const names = [
+            'GROQ_API_KEY', 'SASPAY_SECRET_KEY', 'SASPAY_WEBHOOK_SECRET',
+            'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET',
+            'FACEBOOK_CLIENT_ID', 'FACEBOOK_CLIENT_SECRET',
+            'RESEND_API_KEY', 'EMAIL_FROM', 'ADMIN_EMAILS'
+          ];
+          const values = {};
+          for (const name of names) {
+            const value = process.env[name];
+            if (typeof value === 'string' && value.length > 0) values[name] = value;
+          }
+          values.MIGRATION_TOKEN = process.env.MIGRATION_TOKEN;
+          const file = path.join(process.env.RUNNER_TEMP, 'rhaff-atomic-deploy-secrets.json');
+          fs.writeFileSync(file, JSON.stringify(values), { mode: 0o600, flag: 'wx' });
+          console.log(`Prepared ${Object.keys(values).length} secrets for ONE deployment; values are hidden.`);
+          NODE
+
+      - name: Deploy Worker and secrets together (single version)
         shell: bash
         run: |
           set -euo pipefail
-          MIGRATION_TOKEN="$(openssl rand -hex 32)"
-          echo "::add-mask::$MIGRATION_TOKEN"
-          printf '%s' "$MIGRATION_TOKEN" | npx wrangler secret put MIGRATION_TOKEN --name rhaff-auth --config wrangler.jsonc
-          printf 'MIGRATION_TOKEN=%s\n' "$MIGRATION_TOKEN" >> "$GITHUB_ENV"
-          unset MIGRATION_TOKEN
-
-      - name: Final deploy after secret updates
-        run: npx wrangler deploy --config wrangler.jsonc
+          npx wrangler deploy --config wrangler.jsonc --secrets-file "$RUNNER_TEMP/rhaff-atomic-deploy-secrets.json"
+          echo 'ATOMIC_SECRETS_DEPLOY=COMPLETE'
 
       - name: Verify production runtime before migrations
         shell: bash
@@ -249,3 +231,9 @@ jobs:
           sleep 5
           curl --fail --show-error --silent https://auth.rhaffservice.com/ | tee /tmp/rhaff-auth-root.json
           node -e "const d=JSON.parse(require('fs').readFileSync('/tmp/rhaff-auth-root.json','utf8')); if(d.ok!==true) process.exit(1)"
+
+      - name: Remove temporary secret preparation files
+        if: always()
+        shell: bash
+        run: |
+          rm -f "$RUNNER_TEMP/rhaff-existing-secret-names.json" "$RUNNER_TEMP/rhaff-atomic-deploy-secrets.json"
