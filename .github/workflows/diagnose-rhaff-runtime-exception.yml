@@ -39,7 +39,7 @@ jobs:
           echo 'RESULT_TAIL_START=YES'
           (
             cd rhaff-auth
-            timeout --signal=INT --kill-after=3s 43s npx wrangler tail rhaff-auth --format json --sampling-rate 1 \
+            timeout --signal=INT --kill-after=3s 43s npx wrangler tail rhaff-auth --format json \
               > "$TAIL_FILE" 2> "$ERR_FILE" || true
           ) &
           TAIL_PID=$!
