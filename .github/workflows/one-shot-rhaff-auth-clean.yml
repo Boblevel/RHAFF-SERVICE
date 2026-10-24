@@ -1,0 +1,239 @@
+name: RHAFF - Nouveau Worker propre avec secrets en un seul deploiement
+
+on:
+  workflow_dispatch:
+    inputs:
+      d1_backup_confirmed:
+        description: 'La sauvegarde D1 chiffree a ete telechargee et sa cle conservee'
+        type: boolean
+        required: true
+        default: false
+      session_reset_acknowledged:
+        description: 'Nouveau BETTER_AUTH_SECRET dans GitHub, anciennes sessions potentiellement invalidees'
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rhaff-clean-single-upload
+  cancel-in-progress: false
+
+jobs:
+  stage_with_secrets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: rhaff-auth
+    env:
+      CI: 'true'
+      WRANGLER_SEND_METRICS: 'false'
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
+      GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+      GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+      FACEBOOK_CLIENT_ID: ${{ secrets.FACEBOOK_CLIENT_ID }}
+      FACEBOOK_CLIENT_SECRET: ${{ secrets.FACEBOOK_CLIENT_SECRET }}
+      SASPAY_SECRET_KEY: ${{ secrets.SASPAY_SECRET_KEY }}
+      SASPAY_WEBHOOK_SECRET: ${{ secrets.SASPAY_WEBHOOK_SECRET }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+      EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+      ADMIN_EMAILS: ${{ secrets.ADMIN_EMAILS }}
+
+    steps:
+      - name: Confirm backup and session reset approval
+        shell: bash
+        working-directory: .
+        env:
+          BACKUP_OK: ${{ inputs.d1_backup_confirmed }}
+          RESET_OK: ${{ inputs.session_reset_acknowledged }}
+          SOURCE_BRANCH: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+          [[ "$BACKUP_OK" == 'true' && "$RESET_OK" == 'true' ]] || {
+            echo 'STOP: D1 backup or session reset confirmation missing'; exit 1;
+          }
+          [[ "$SOURCE_BRANCH" == 'refs/heads/main' ]] || {
+            echo 'STOP: use main branch only'; exit 1;
+          }
+
+      - name: Checkout existing source
+        uses: actions/checkout@v4
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Validate original backend and secrets presence
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --no-audit --no-fund
+          npm run check
+          node --check src/clean-entry.js
+          python3 -m py_compile recovery/prepare_config.py recovery/prepare_clean_config.py
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const required = [
+            'CLOUDFLARE_ACCOUNT_ID','CLOUDFLARE_API_TOKEN','BETTER_AUTH_SECRET',
+            'GOOGLE_CLIENT_ID','GOOGLE_CLIENT_SECRET',
+            'FACEBOOK_CLIENT_ID','FACEBOOK_CLIENT_SECRET',
+            'SASPAY_SECRET_KEY','SASPAY_WEBHOOK_SECRET',
+          ];
+          const missing=required.filter(key => !process.env[key]);
+          if (missing.length) throw Error('STOP: missing GitHub Secrets: '+missing.join(', '));
+          if (process.env.BETTER_AUTH_SECRET.length < 32) throw Error('STOP: BETTER_AUTH_SECRET too short');
+          const wrapper=fs.readFileSync('src/clean-entry.js','utf8');
+          if (!wrapper.includes("import application from './index.js'") ||
+              !wrapper.includes("url.hostname === PRODUCTION_HOST") ||
+              !wrapper.includes("env?.RHAFF_RECOVERY_MODE === 'live'"))
+            throw Error('STOP: existing access guard changed');
+          console.log('SOURCE_AND_SECRET_NAMES_OK');
+          JS
+
+      - name: Resolve exact existing D1 UUID without querying rows
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx wrangler d1 info rhaff-service-db --json > "$RUNNER_TEMP/rhaff-one-shot-d1.json"
+          DB_ID="$(node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const data=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+'/rhaff-one-shot-d1.json','utf8'));
+          const ids=[];
+          function visit(x){
+            if (!x || typeof x!=='object') return;
+            if (Array.isArray(x)) return x.forEach(visit);
+            if (x.name==='rhaff-service-db' || x.database_name==='rhaff-service-db') {
+              const id=x.uuid??x.database_id??x.id;
+              if(id) ids.push(String(id));
+            }
+            Object.values(x).forEach(visit);
+          }
+          visit(data);
+          const uniq=[...new Set(ids)];
+          if(uniq.length!==1 || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(uniq[0]))
+            throw Error('STOP: D1 identity not verified');
+          process.stdout.write(uniq[0]);
+          JS
+          )"
+          rm -f "$RUNNER_TEMP/rhaff-one-shot-d1.json"
+          echo "CLEAN_DB_ID=$DB_ID" >> "$GITHUB_ENV"
+
+      - name: Configure a never-before-deployed Worker in guarded live mode
+        shell: bash
+        run: |
+          set -euo pipefail
+          name="rhaff-auth-clean-${GITHUB_RUN_ID}"
+          python3 recovery/prepare_clean_config.py --database-id "$CLEAN_DB_ID" \
+            --name "$name" --mode live
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const c=JSON.parse(fs.readFileSync('.rhaff-clean.json','utf8'));
+          if (c.main!=='src/clean-entry.js' || c.workers_dev!==true ||
+              c.vars?.RHAFF_RECOVERY_MODE!=='live' || c.d1_databases?.length!==1 ||
+              c.d1_databases[0].binding!=='DB' ||
+              !/^rhaff-auth-clean-[0-9]{5,20}$/.test(c.name) ||
+              ['routes','route','r2_buckets','migrations','triggers','custom_domains'].some(k=>k in c))
+            throw Error('STOP: unsafe candidate configuration');
+          JS
+          npx wrangler deploy --dry-run --config .rhaff-clean.json \
+            --outdir "$RUNNER_TEMP/rhaff-one-shot-bundle" \
+            > "$RUNNER_TEMP/rhaff-one-shot-dry.log" 2>&1 || {
+              echo 'STOP: backend bundle failed'; exit 1;
+            }
+          echo "CLEAN_WORKER_NAME=$name" >> "$GITHUB_ENV"
+
+      - name: Deploy fresh Worker and all secrets ATOMICALLY on first upload
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          const keys=[
+            'BETTER_AUTH_SECRET','GOOGLE_CLIENT_ID','GOOGLE_CLIENT_SECRET',
+            'FACEBOOK_CLIENT_ID','FACEBOOK_CLIENT_SECRET',
+            'SASPAY_SECRET_KEY','SASPAY_WEBHOOK_SECRET',
+            'GROQ_API_KEY','RESEND_API_KEY','EMAIL_FROM','ADMIN_EMAILS'
+          ];
+          const values={};
+          for (const k of keys) if (process.env[k]) values[k]=process.env[k];
+          fs.writeFileSync(path.join(process.env.RUNNER_TEMP,'rhaff-one-shot-secrets.json'),
+            JSON.stringify(values), {mode:0o600, flag:'wx'});
+          console.log('SECRET_COUNT='+Object.keys(values).length);
+          JS
+          npx wrangler deploy --config .rhaff-clean.json \
+            --secrets-file "$RUNNER_TEMP/rhaff-one-shot-secrets.json" \
+            > "$RUNNER_TEMP/rhaff-one-shot-deploy.log" 2>&1 || {
+              echo 'STOP: first upload failed, no production changes'; exit 1;
+            }
+          url="$(grep -oE "https://${CLEAN_WORKER_NAME}\.[A-Za-z0-9.-]+\.workers\.dev" \
+            "$RUNNER_TEMP/rhaff-one-shot-deploy.log" | head -n1 || true)"
+          [[ "$url" == https://${CLEAN_WORKER_NAME}.*.workers.dev ]] || {
+            echo 'STOP: candidate URL unverified'; exit 1;
+          }
+          echo "CLEAN_WORKER_URL=$url" >> "$GITHUB_ENV"
+          echo "NEW_WORKER=$CLEAN_WORKER_NAME"
+          echo "NEW_WORKER_URL=$url"
+
+      - name: Check real backend and BLOCKED workers.dev auth and payment routes
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ -n "${CLEAN_WORKER_URL:-}" ]] || exit 1
+          for path in / /health; do
+            code=000
+            for attempt in 1 2 3 4 5; do
+              code="$(curl -sS --max-time 12 -D "$RUNNER_TEMP/rhaff-one-shot.headers" \
+                -o "$RUNNER_TEMP/rhaff-one-shot.json" -w '%{http_code}' "${CLEAN_WORKER_URL}${path}" || true)"
+              [[ "$code" == 200 ]] && break
+              sleep 2
+            done
+            echo "CLEAN_${path}_HTTP=$code"
+            [[ "$code" == 200 ]] || {
+              awk 'tolower($1)=="cf-ray:" {print "CF_RAY=" $2}' "$RUNNER_TEMP/rhaff-one-shot.headers" | tr -d '\r' || true
+              echo 'STOP: no domain cutover permitted'; exit 1;
+            }
+            if [[ "$path" == /health ]]; then
+              node --input-type=module - "$RUNNER_TEMP/rhaff-one-shot.json" <<'JS'
+          import fs from 'node:fs';
+          const d=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
+          if (d.ok!==true || d.database!==true || d.app_schema!==true ||
+              d.google!==true || d.facebook!==true || d.payment!==true)
+            throw Error('STOP: D1 or provider configuration unhealthy');
+          console.log('HEALTH_WITH_ALL_SECRET_BINDINGS_PASS');
+          JS
+            fi
+          done
+          for path in /api/auth/get-session /api/payments/start /api/webhooks/saspay /__admin/migrate; do
+            code="$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' \
+              -X POST "${CLEAN_WORKER_URL}${path}" || true)"
+            [[ "$code" == 404 ]] || {
+              echo "STOP: workers.dev sensitive path exposed $path HTTP $code"; exit 1;
+            }
+          done
+          echo '## FRESH WORKER WITH SECRETS: SUCCESS; PRODUCTION DOMAIN UNCHANGED' >> "$GITHUB_STEP_SUMMARY"
+          echo "- Candidate: $CLEAN_WORKER_NAME" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Health: $CLEAN_WORKER_URL/health" >> "$GITHUB_STEP_SUMMARY"
+          echo '- Google/Facebook/SasPay flags present; real OAuth and payment tests still required.' >> "$GITHUB_STEP_SUMMARY"
+          echo '- No route, D1 migration, payment or R2 modification performed.' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Delete temporary secret file and build configs
+        if: always()
+        working-directory: .
+        shell: bash
+        run: |
+          rm -f "$RUNNER_TEMP/rhaff-one-shot-secrets.json" \
+            "$RUNNER_TEMP/rhaff-one-shot-d1.json" \
+            "$RUNNER_TEMP/rhaff-one-shot-deploy.log" \
+            "$RUNNER_TEMP/rhaff-one-shot-dry.log" \
+            "$RUNNER_TEMP/rhaff-one-shot.headers" \
+            "$RUNNER_TEMP/rhaff-one-shot.json" \
+            rhaff-auth/.rhaff-clean.json
