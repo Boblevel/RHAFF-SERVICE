@@ -1,4 +1,4 @@
-name: RHAFF - Preparer activation Worker propre (sans bascule domaine)
+name: RHAFF - Preparer activation Worker propre (rotation session, sans bascule domaine)
 
 on:
   workflow_dispatch:
@@ -12,8 +12,8 @@ on:
         type: boolean
         required: true
         default: false
-      original_better_auth_secret_confirmed:
-        description: 'BETTER_AUTH_SECRET original, NON regenere, retrouve et mis dans GitHub Secrets'
+      session_reset_acknowledged:
+        description: 'Je confirme un NOUVEAU BETTER_AUTH_SECRET dans GitHub et accepte la deconnexion des anciennes sessions'
         type: boolean
         required: true
         default: false
@@ -55,12 +55,12 @@ jobs:
         shell: bash
         env:
           BACKUP_CONFIRMED: ${{ inputs.d1_backup_confirmed }}
-          ORIGINAL_CONFIRMED: ${{ inputs.original_better_auth_secret_confirmed }}
+          RESET_ACKNOWLEDGED: ${{ inputs.session_reset_acknowledged }}
           CANDIDATE: ${{ inputs.candidate_worker }}
         run: |
           set -euo pipefail
-          [[ "$BACKUP_CONFIRMED" == 'true' && "$ORIGINAL_CONFIRMED" == 'true' ]] || {
-            echo 'STOP: backup or ORIGINAL session secret was not confirmed'; exit 1;
+          [[ "$BACKUP_CONFIRMED" == 'true' && "$RESET_ACKNOWLEDGED" == 'true' ]] || {
+            echo 'STOP: D1 backup or session-reset acknowledgement missing'; exit 1;
           }
           [[ "$CANDIDATE" =~ ^rhaff-auth-clean-[0-9]{5,20}$ ]] || {
             echo 'STOP: candidate must be the staging Worker name'; exit 1;
@@ -76,7 +76,7 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Validate source, credentials, and original-secret declaration
+      - name: Validate source, credentials, and replacement session secret
         shell: bash
         run: |
           set -euo pipefail
@@ -95,10 +95,10 @@ jobs:
             process.exit(1);
           }
           if (process.env.BETTER_AUTH_SECRET.length < 32) {
-            console.error('STOP: original session secret too short');
+            console.error('STOP: replacement session secret too short (minimum 32 characters)');
             process.exit(1);
           }
-          console.log('Required secret NAMES present, contents never printed. Original value cannot be independently verified.');
+          console.log('Required GitHub Secret names present; values never printed. Replacement session key length validated.');
           JS
 
       - name: Resolve existing D1 UUID (no migration)
@@ -219,7 +219,7 @@ jobs:
             echo "- Public health URL: $CLEAN_WORKER_URL/health"
             echo '- Google/Facebook/SasPay configuration presence verified; end-to-end transactions NOT verified.'
             echo '- Sensitive workers.dev routes blocked by clean-entry.js hostname gate.'
-            echo '- BEFORE custom domain cutover: verify original session secret and preserve original Worker.'
+            echo '- BEFORE custom domain cutover: preserve original Worker; old sessions may need a new sign-in.'
             echo '- No D1 migration, R2 binding, payment or custom-domain change performed.'
           } >> "$GITHUB_STEP_SUMMARY"
 
