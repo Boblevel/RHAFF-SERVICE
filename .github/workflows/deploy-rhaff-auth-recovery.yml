@@ -31,6 +31,7 @@ jobs:
 
     steps:
       - name: Ensure private D1 export was confirmed
+        working-directory: .
         env:
           BACKUP_CONFIRMED: ${{ inputs.production_d1_backup_confirmed }}
         run: |
@@ -237,10 +238,11 @@ jobs:
 
       - name: Delete runner-only secret and temporary configuration files
         if: always()
+        working-directory: .
         shell: bash
         run: |
           rm -f "$RUNNER_TEMP/rhaff-recovery-secrets.json" \
                 "$RUNNER_TEMP/rhaff-recovery-deploy.log" \
                 "$RUNNER_TEMP/rhaff-dryrun-log.txt" \
                 "$RUNNER_TEMP/rhaff-d1-info.json" \
-                .rhaff-recovery.json
+                rhaff-auth/.rhaff-recovery.json
