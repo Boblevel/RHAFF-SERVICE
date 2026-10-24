@@ -1,0 +1,103 @@
+name: Backup RHAFF D1 - encrypted (manual only)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rhaff-d1-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+        working-directory: rhaff-auth
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      D1_BACKUP_PASSPHRASE: ${{ secrets.D1_BACKUP_PASSPHRASE }}
+
+    steps:
+      - name: Checkout - read only
+        uses: actions/checkout@v4
+
+      - name: Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Verify credentials are present (never display their values)
+        run: |
+          set -euo pipefail
+          [[ -n "${CLOUDFLARE_API_TOKEN:-}" && -n "${CLOUDFLARE_ACCOUNT_ID:-}" ]] || {
+            echo 'STOP: Cloudflare GitHub Secrets absent'; exit 1;
+          }
+          [[ ${#D1_BACKUP_PASSPHRASE} -ge 24 ]] || {
+            echo 'STOP: create D1_BACKUP_PASSPHRASE (at least 24 characters) in GitHub Actions Secrets'; exit 1;
+          }
+
+      - name: Install the existing backend dependencies
+        run: |
+          set -euo pipefail
+          npm install --no-audit --no-fund
+
+      - name: Export only the existing remote D1 database and encrypt locally
+        run: |
+          set -euo pipefail
+          umask 077
+          # Verify the database is accessible before starting the export.
+          npx wrangler d1 info rhaff-service-db --json > "$RUNNER_TEMP/rhaff-d1-info.json"
+          # This is an export. No D1 execute, migration, restore or import is run.
+          # Cloudflare may briefly make the database unavailable during export.
+          npx wrangler d1 export rhaff-service-db \
+            --remote --skip-confirmation \
+            --output="$RUNNER_TEMP/rhaff-d1-private.sql"
+          [[ -s "$RUNNER_TEMP/rhaff-d1-private.sql" ]] || {
+            echo 'STOP: export SQL absent ou vide'; exit 1;
+          }
+          (
+            cd "$RUNNER_TEMP"
+            sha256sum rhaff-d1-private.sql > rhaff-d1-sha256.txt
+            tar -czf rhaff-d1-private.tar.gz rhaff-d1-private.sql rhaff-d1-sha256.txt
+          )
+          openssl enc -aes-256-cbc -salt -pbkdf2 -iter 300000 \
+            -in "$RUNNER_TEMP/rhaff-d1-private.tar.gz" \
+            -out "$RUNNER_TEMP/rhaff-d1-backup.sql.tar.gz.enc" \
+            -pass env:D1_BACKUP_PASSPHRASE
+          [[ -s "$RUNNER_TEMP/rhaff-d1-backup.sql.tar.gz.enc" ]] || {
+            echo 'STOP: sauvegarde chiffrée absente'; exit 1;
+          }
+          # Confirm the encrypted file can actually be decrypted and its SQL validated.
+          mkdir -p "$RUNNER_TEMP/rhaff-verify"
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 300000 \
+            -in "$RUNNER_TEMP/rhaff-d1-backup.sql.tar.gz.enc" \
+            -out "$RUNNER_TEMP/rhaff-verify/archive.tar.gz" \
+            -pass env:D1_BACKUP_PASSPHRASE
+          tar -xzf "$RUNNER_TEMP/rhaff-verify/archive.tar.gz" -C "$RUNNER_TEMP/rhaff-verify"
+          (cd "$RUNNER_TEMP/rhaff-verify" && sha256sum -c rhaff-d1-sha256.txt)
+          echo 'D1_BACKUP_ENCRYPTED_AND_VERIFIED=YES'
+
+      - name: Upload encrypted backup only (download immediately)
+        uses: actions/upload-artifact@v4
+        with:
+          name: rhaff-d1-backup-encrypted
+          path: ${{ runner.temp }}/rhaff-d1-backup.sql.tar.gz.enc
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+      - name: Delete temporary cleartext on the runner
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/rhaff-d1-info.json" \
+                "$RUNNER_TEMP/rhaff-d1-private.sql" \
+                "$RUNNER_TEMP/rhaff-d1-private.tar.gz" \
+                "$RUNNER_TEMP/rhaff-d1-sha256.txt" \
+                "$RUNNER_TEMP/rhaff-d1-backup.sql.tar.gz.enc"
+          rm -rf "$RUNNER_TEMP/rhaff-verify"
