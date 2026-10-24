@@ -90,7 +90,7 @@ jobs:
           if (missing.length) throw Error('STOP: missing GitHub Secrets: '+missing.join(', '));
           if (process.env.BETTER_AUTH_SECRET.length < 32) throw Error('STOP: BETTER_AUTH_SECRET too short');
           const wrapper=fs.readFileSync('src/clean-entry.js','utf8');
-          if (!wrapper.includes("import application from './index.js'") ||
+          if (!wrapper.includes("import application from './entry.js'") ||
               !wrapper.includes("url.hostname === PRODUCTION_HOST") ||
               !wrapper.includes("env?.RHAFF_RECOVERY_MODE === 'live'"))
             throw Error('STOP: existing access guard changed');

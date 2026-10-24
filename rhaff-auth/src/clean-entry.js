@@ -1,6 +1,7 @@
 // RHAFF SERVICE: a single entry point for staging and final production routing.
 // The original backend is imported without rewriting its business logic.
-import application from './index.js';
+// Load the existing protected entrypoint; it catches backend import/runtime failures.
+import application from './entry.js';
 
 const PRODUCTION_HOST = 'auth.rhaffservice.com';
 
