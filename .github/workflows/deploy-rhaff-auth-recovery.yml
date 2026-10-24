@@ -128,54 +128,21 @@ jobs:
           console.log('STAGING_CONFIG=PASS');
           JS
 
-      - name: Prepare recovery-only secrets (no production secret updates)
+      - name: Confirm secretless, read-only staging
         shell: bash
-        env:
-          BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
-          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
-          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
-          FACEBOOK_CLIENT_ID: ${{ secrets.FACEBOOK_CLIENT_ID }}
-          FACEBOOK_CLIENT_SECRET: ${{ secrets.FACEBOOK_CLIENT_SECRET }}
-          SASPAY_SECRET_KEY: ${{ secrets.SASPAY_SECRET_KEY }}
-          SASPAY_WEBHOOK_SECRET: ${{ secrets.SASPAY_WEBHOOK_SECRET }}
-          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-          EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
-          ADMIN_EMAILS: ${{ secrets.ADMIN_EMAILS }}
         run: |
           set -euo pipefail
-          umask 077
           node --input-type=module <<'JS'
           import fs from 'node:fs';
-          // A pre-existing Cloudflare-only secret CANNOT be read back by GitHub.
-          // Require the actual original value in GitHub Actions Secrets.
-          const keys = [
-            'BETTER_AUTH_SECRET', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET',
-            'FACEBOOK_CLIENT_ID', 'FACEBOOK_CLIENT_SECRET',
-            'SASPAY_SECRET_KEY', 'SASPAY_WEBHOOK_SECRET',
-            'GROQ_API_KEY', 'RESEND_API_KEY', 'EMAIL_FROM', 'ADMIN_EMAILS'
-          ];
-          const secret = process.env.BETTER_AUTH_SECRET ?? '';
-          if (secret.length < 32) {
-            console.error('STOP: the ORIGINAL BETTER_AUTH_SECRET must exist in GitHub Secrets; do not generate a new one');
-            process.exit(1);
+          const c = JSON.parse(fs.readFileSync('.rhaff-recovery.json', 'utf8'));
+          if (c.name !== 'rhaff-auth-recovery' ||
+              c.main !== 'src/recovery-entry.js' ||
+              c.d1_databases?.length !== 1 ||
+              ['routes','route','r2_buckets','custom_domains','triggers','migrations'].some(k => k in c) ||
+              Object.keys(c.vars ?? {}).some(k => /SECRET|TOKEN|KEY|PASSWORD|PRIVATE/i.test(k))) {
+            throw new Error('STOP: unsafe secretless staging config');
           }
-          for (const pair of [
-            ['GOOGLE_CLIENT_ID','GOOGLE_CLIENT_SECRET'],
-            ['FACEBOOK_CLIENT_ID','FACEBOOK_CLIENT_SECRET'],
-            ['SASPAY_SECRET_KEY','SASPAY_WEBHOOK_SECRET'],
-            ['RESEND_API_KEY','EMAIL_FROM']
-          ]) {
-            if (Boolean(process.env[pair[0]]) !== Boolean(process.env[pair[1]])) {
-              console.error('STOP: incomplete credential pair: ' + pair.join('/'));
-              process.exit(1);
-            }
-          }
-          const result = {};
-          for (const key of keys) if (process.env[key]) result[key] = process.env[key];
-          const path = process.env.RUNNER_TEMP + '/rhaff-recovery-secrets.json';
-          fs.writeFileSync(path, JSON.stringify(result), { mode: 0o600, flag:'wx' });
-          console.log('STAGING_SECRET_NAMES_VALIDATED=YES; values will not be printed');
+          console.log('STAGING_SECRETLESS_READ_ONLY=PASS');
           JS
 
       - name: Dry-run bundle of isolated recovery entrypoint
@@ -194,7 +161,6 @@ jobs:
         run: |
           set -euo pipefail
           npx wrangler deploy --config .rhaff-recovery.json \
-            --secrets-file "$RUNNER_TEMP/rhaff-recovery-secrets.json" \
             > "$RUNNER_TEMP/rhaff-recovery-deploy.log" 2>&1 || {
               echo 'STAGING_DEPLOY=FAILED; production Worker and routes were not targeted'
               exit 1
@@ -236,13 +202,12 @@ jobs:
           echo 'RECOVERY_BASIC_READ_ONLY=PASS'
           echo 'OAuth login, payment and production routing are NOT validated by this test.'
 
-      - name: Delete runner-only secret and temporary configuration files
+      - name: Delete runner-only temporary configuration files
         if: always()
         working-directory: .
         shell: bash
         run: |
-          rm -f "$RUNNER_TEMP/rhaff-recovery-secrets.json" \
-                "$RUNNER_TEMP/rhaff-recovery-deploy.log" \
+          rm -f "$RUNNER_TEMP/rhaff-recovery-deploy.log" \
                 "$RUNNER_TEMP/rhaff-dryrun-log.txt" \
                 "$RUNNER_TEMP/rhaff-d1-info.json" \
                 rhaff-auth/.rhaff-recovery.json
