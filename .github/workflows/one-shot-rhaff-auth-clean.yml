@@ -90,7 +90,7 @@ jobs:
           if (missing.length) throw Error('STOP: missing GitHub Secrets: '+missing.join(', '));
           if (process.env.BETTER_AUTH_SECRET.length < 32) throw Error('STOP: BETTER_AUTH_SECRET too short');
           const wrapper=fs.readFileSync('src/clean-entry.js','utf8');
-          if (!wrapper.includes("import application from './entry.js'") ||
+          if (!wrapper.includes("import('./entry.js')") ||
               !wrapper.includes("url.hostname === PRODUCTION_HOST") ||
               !wrapper.includes("env?.RHAFF_RECOVERY_MODE === 'live'"))
             throw Error('STOP: existing access guard changed');
@@ -188,6 +188,14 @@ jobs:
         run: |
           set -euo pipefail
           [[ -n "${CLEAN_WORKER_URL:-}" ]] || exit 1
+          # The denied staging route must work without importing the backend.
+          # This would have failed with 1101 in the latest external test.
+          gate_code="$(curl -sS --max-time 12 -o /dev/null -w '%{http_code}' \
+            "${CLEAN_WORKER_URL}/__staging_control" || true)"
+          echo "CLEAN_GUARD_HTTP=$gate_code"
+          [[ "$gate_code" == 404 ]] || {
+            echo 'STOP: staging entry cannot answer before backend import'; exit 1;
+          }
           for path in / /health; do
             code=000
             for attempt in 1 2 3 4 5; do

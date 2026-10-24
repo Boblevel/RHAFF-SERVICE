@@ -1,7 +1,20 @@
 // RHAFF SERVICE: a single entry point for staging and final production routing.
 // The original backend is imported without rewriting its business logic.
 // Load the existing protected entrypoint; it catches backend import/runtime failures.
-import application from './entry.js';
+// Defer imports until AFTER the staging route guard. A failure to load the
+// original backend is handled as a controlled 503 rather than an uncaught 1101.
+let applicationPromise;
+async function getApplication() {
+  if (!applicationPromise) {
+    applicationPromise = import('./entry.js')
+      .then(module => module.default)
+      .catch(error => {
+        applicationPromise = undefined;
+        throw error;
+      });
+  }
+  return applicationPromise;
+}
 
 const PRODUCTION_HOST = 'auth.rhaffservice.com';
 
@@ -28,6 +41,16 @@ export default {
         return denied();
       }
     }
-    return application.fetch(request, env, ctx);
+    try {
+      const application = await getApplication();
+      return await application.fetch(request, env, ctx);
+    } catch (error) {
+      // Never include error messages or credentials in a public response.
+      console.error('RHAFF_ENTRY_LOAD_FAILED', error instanceof Error ? error.name : 'Error');
+      return new Response(JSON.stringify({ ok: false, error: 'backend_unavailable' }), {
+        status: 503,
+        headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
+      });
+    }
   },
 };
