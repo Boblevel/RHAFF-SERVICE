@@ -1,20 +1,7 @@
-// RHAFF SERVICE: a single entry point for staging and final production routing.
-// The original backend is imported without rewriting its business logic.
-// Load the existing protected entrypoint; it catches backend import/runtime failures.
-// Defer imports until AFTER the staging route guard. A failure to load the
-// original backend is handled as a controlled 503 rather than an uncaught 1101.
-let applicationPromise;
-async function getApplication() {
-  if (!applicationPromise) {
-    applicationPromise = import('./entry.js')
-      .then(module => module.default)
-      .catch(error => {
-        applicationPromise = undefined;
-        throw error;
-      });
-  }
-  return applicationPromise;
-}
+// RHAFF SERVICE: staging gate + full backend, with a static module graph.
+// Wrangler must bundle the application at deploy time; no request-scoped
+// dynamic-import Promise is stored between Cloudflare Worker invocations.
+import application from './index.js';
 
 const PRODUCTION_HOST = 'auth.rhaffservice.com';
 
@@ -42,7 +29,6 @@ export default {
       }
     }
     try {
-      const application = await getApplication();
       return await application.fetch(request, env, ctx);
     } catch (error) {
       // Never include error messages or credentials in a public response.
