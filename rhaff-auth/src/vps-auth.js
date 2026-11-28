@@ -210,7 +210,7 @@ function createAuth(env) {
     advanced: {
       useSecureCookies: true,
       ipAddress: {
-        ipAddressHeaders: ["cf-connecting-ip"],
+        ipAddressHeaders: ["x-real-ip"],
       },
       database: {
         validateSchema: true,

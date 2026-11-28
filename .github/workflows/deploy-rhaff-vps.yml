@@ -28,6 +28,9 @@ jobs:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           SASPAY_SECRET_KEY: ${{ secrets.SASPAY_SECRET_KEY }}
           SASPAY_WEBHOOK_SECRET: ${{ secrets.SASPAY_WEBHOOK_SECRET }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+          ADMIN_EMAILS: ${{ secrets.ADMIN_EMAILS }}
         run: |
           set -euo pipefail
           umask 077
@@ -47,7 +50,8 @@ jobs:
               "FACEBOOK_CLIENT_SECRET",
               "GROQ_API_KEY",
               "SASPAY_SECRET_KEY",
-              "SASPAY_WEBHOOK_SECRET"
+              "SASPAY_WEBHOOK_SECRET",
+              "RESEND_API_KEY", "EMAIL_FROM", "ADMIN_EMAILS"
           ]
           data = {k: os.environ[k] for k in keys}
           if not all(data.values()):

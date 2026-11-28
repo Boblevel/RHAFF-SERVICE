@@ -710,7 +710,7 @@ async function handleProductImages(request, env, auth, url) {
   if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
   const gate = await requireSession(request, auth);
   if (gate.response) return gate.response;
-  if (!isAdminEmail(env, gate.session.user.email)) return json({ error: "forbidden" }, 403);
+  if (!gate.session.user.emailVerified || !isAdminEmail(env, gate.session.user.email)) return json({ error: "forbidden" }, 403);
   if (!env.PRODUCT_IMAGES) return json({ error: "storage_not_configured" }, 503);
   const match = url.pathname.match(/^\/api\/app\/product-images\/([a-z0-9-]{1,80})$/i);
   if (!match) return json({ error: "not_found" }, 404);
