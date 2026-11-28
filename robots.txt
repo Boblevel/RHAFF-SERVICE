@@ -2,3 +2,4 @@ User-agent: *
 Allow: /
 
 Sitemap: https://rhaffservice.com/sitemap.xml
+# RHAFF automatic deployment test
