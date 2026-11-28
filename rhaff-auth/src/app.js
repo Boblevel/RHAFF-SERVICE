@@ -410,12 +410,20 @@ async function syncPayment(env, payment) {
   if (!payment?.provider_id || payment.status === "paid" || payment.status === "failed") return payment;
   const remote = await getSasPayCheckout(env, payment.provider_id);
   const next = mapProviderStatus(remote?.status);
+  if (next === "paid") {
+    if (String(remote.id ?? "") !== String(payment.provider_id) ||
+        !/^\d+(?:\.0{1,2})?$/.test(String(remote.amount ?? "")) ||
+        Number(remote.amount) !== payment.amount || remote.currency !== "XOF" ||
+        remote.metadata?.rhaff_reference !== payment.reference) {
+      throw new Error("SASPAY_PAYMENT_MISMATCH");
+    }
+  }
   if (next !== payment.status) {
     const finalized = next === "paid" ? new Date().toISOString() : null;
     await env.DB.prepare(
       `UPDATE app_payments
        SET status=?, updated_at=CURRENT_TIMESTAMP, finalized_at=COALESCE(?,finalized_at)
-       WHERE reference=? AND status<>?`,
+       WHERE reference=? AND status='pending' AND status<>?`,
     ).bind(next, finalized, payment.reference, next).run();
   }
   return await env.DB.prepare("SELECT * FROM app_payments WHERE reference=?").bind(payment.reference).first();
@@ -461,6 +469,7 @@ async function reconcilePending(env, limit = 50) {
      ORDER BY created_at DESC LIMIT ?`,
   ).bind(limit).all();
   let checked = 0;
+  let errors = 0;
   let paid = 0;
   let failed = 0;
   for (const row of rows.results || []) {
@@ -470,10 +479,11 @@ async function reconcilePending(env, limit = 50) {
       if (updated?.status === "paid") paid += 1;
       else if (updated?.status === "failed") failed += 1;
     } catch (error) {
+      errors += 1;
       console.warn("SasPay reconciliation failed", row.reference, error instanceof Error ? error.message : error);
     }
   }
-  return { checked, paid, failed };
+  return { checked, paid, failed, errors };
 }
 
 async function handlePaymentStart(request, env, auth) {
@@ -559,16 +569,10 @@ async function handleWebhook(request, env) {
   const eventType = cleanText(payload?.event, 100);
   const headerEvent = cleanText(request.headers.get("X-Webhook-Event"), 100);
   if (headerEvent && eventType && headerEvent !== eventType) return json({ error: "event_mismatch" }, 400);
-  const providerEventId = cleanText(payload?.data?.id || payload?.data?.reference, 160);
-  const eventId = providerEventId || eventType
-    ? `saspay:${eventType}:${providerEventId}`
-    : `saspay:${await hmacHex(env.SASPAY_WEBHOOK_SECRET, raw)}`;
-  try {
-    await env.DB.prepare("INSERT INTO app_webhook_events(event_id) VALUES(?)").bind(eventId).run();
-  } catch {
-    return json({ ok: true, duplicate: true });
-  }
-  const reconciliation = eventType.startsWith("transaction.") ? await reconcilePending(env) : { checked: 0, paid: 0, failed: 0 };
+  const eventId = `saspay:${await hmacHex(env.SASPAY_WEBHOOK_SECRET, raw)}`;
+  const reconciliation = eventType.startsWith("transaction.") ? await reconcilePending(env) : { checked: 0, paid: 0, failed: 0, errors: 0 };
+  if (reconciliation.errors) return json({ error: "reconciliation_failed" }, 503);
+  await env.DB.prepare("INSERT INTO app_webhook_events(event_id) VALUES(?) ON CONFLICT(event_id) DO NOTHING").bind(eventId).run();
   return json({ ok: true, event: eventType, reconciliation });
 }
 

@@ -9,7 +9,9 @@ db.exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; PRAGMA foreign_keys=
 const env = { ...process.env, DB: d1(db), AUTH_DB: db };
 for (const k of ['BETTER_AUTH_SECRET','MIGRATION_TOKEN']) if ((env[k] || '').length < 32) throw Error('Missing secret: '+k);
 // Payments remain disabled until explicitly validated.
-delete env.SASPAY_SECRET_KEY; delete env.SASPAY_WEBHOOK_SECRET;
+if (env.SASPAY_ENABLED !== 'true' || !env.SASPAY_SECRET_KEY || !env.SASPAY_WEBHOOK_SECRET) {
+  delete env.SASPAY_SECRET_KEY; delete env.SASPAY_WEBHOOK_SECRET;
+}
 const migrated = await handler.fetch(new Request('https://auth.rhaffservice.com/__admin/migrate', {method:'POST',headers:{Authorization:'Bearer '+env.MIGRATION_TOKEN}}),env);
 if (!migrated.ok) throw Error('Database migration failed: '+await migrated.text());
 createServer(async (req,res) => {
