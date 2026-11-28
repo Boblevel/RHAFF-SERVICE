@@ -1,0 +1,66 @@
+name: Deploy RHAFF VPS Code
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rhaff-vps-deployment
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Deploy securely
+        shell: bash
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_CODE_SSH_KEY: ${{ secrets.VPS_CODE_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          umask 077
+
+          DIR=$(mktemp -d)
+          trap 'rm -rf "$DIR"' EXIT
+
+          printf '%s\n' "$VPS_CODE_SSH_KEY" > "$DIR/key"
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > "$DIR/known_hosts"
+
+          git ls-files -z | python3 -c '
+          import sys
+          from pathlib import PurePosixPath
+          for raw in sys.stdin.buffer.read().split(b"\0"):
+              if not raw:
+                  continue
+              p = PurePosixPath(raw.decode())
+              if (
+                  str(p) == "rhaff-auth/package.json"
+                  or p.parts[:2] == ("rhaff-auth", "src")
+                  or (
+                      len(p.parts) == 1
+                      and not p.name.startswith(".")
+                      and p.suffix in (
+                          ".html", ".png", ".webp", ".ico",
+                          ".txt", ".xml", ".webmanifest"
+                      )
+                  )
+              ):
+                  sys.stdout.buffer.write(raw + b"\0")
+          ' | tar --null -T - -cf "$DIR/release.tar"
+
+          ssh -T \
+            -i "$DIR/key" \
+            -o IdentitiesOnly=yes \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$DIR/known_hosts" \
+            -o ConnectTimeout=20 \
+            "root@$VPS_HOST" < "$DIR/release.tar"
