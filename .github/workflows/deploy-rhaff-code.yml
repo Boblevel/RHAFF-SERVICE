@@ -2,6 +2,19 @@ name: Deploy RHAFF VPS Code
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - '*.html'
+      - '*.png'
+      - '*.webp'
+      - '*.ico'
+      - '*.txt'
+      - '*.xml'
+      - '*.webmanifest'
+      - 'rhaff-auth/src/**'
+      - 'rhaff-auth/package.json'
 
 permissions:
   contents: read
