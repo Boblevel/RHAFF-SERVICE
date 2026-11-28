@@ -1,0 +1,59 @@
+name: Deploy RHAFF VPS Secrets
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: rhaff-vps-deployment
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Secure deployment
+        shell: bash
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          FACEBOOK_CLIENT_ID: ${{ secrets.FACEBOOK_CLIENT_ID }}
+          FACEBOOK_CLIENT_SECRET: ${{ secrets.FACEBOOK_CLIENT_SECRET }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+
+          DIR=$(mktemp -d)
+          trap 'rm -rf "$DIR"' EXIT
+
+          printf '%s\n' "$VPS_SSH_KEY" > "$DIR/key"
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > "$DIR/known_hosts"
+
+          python3 -c '
+          import os, json
+          keys = [
+              "GOOGLE_CLIENT_ID",
+              "GOOGLE_CLIENT_SECRET",
+              "FACEBOOK_CLIENT_ID",
+              "FACEBOOK_CLIENT_SECRET",
+              "GROQ_API_KEY"
+          ]
+          data = {k: os.environ[k] for k in keys}
+          if not all(data.values()):
+              raise SystemExit("Missing required secret")
+          print(json.dumps(data))
+          ' | ssh -T \
+            -i "$DIR/key" \
+            -o IdentitiesOnly=yes \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$DIR/known_hosts" \
+            -o ConnectTimeout=20 \
+            "root@$VPS_HOST"
