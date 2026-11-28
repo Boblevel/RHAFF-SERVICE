@@ -15,6 +15,8 @@ on:
       - '*.webmanifest'
       - 'rhaff-auth/src/**'
       - 'rhaff-auth/package.json'
+      - '.github/workflows/deploy-rhaff-code.yml'
+      - '.github/scripts/optimize-images.py'
 
 permissions:
   contents: read
@@ -30,6 +32,11 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+
+      - name: Install image optimizer
+        run: |
+          python3 -m venv "$RUNNER_TEMP/rhaff-image-venv"
+          "$RUNNER_TEMP/rhaff-image-venv/bin/pip" install Pillow==12.3.0
 
       - name: Deploy securely
         shell: bash
@@ -68,6 +75,8 @@ jobs:
               ):
                   sys.stdout.buffer.write(raw + b"\0")
           ' | tar --null -T - -cf "$DIR/release.tar"
+
+          "$RUNNER_TEMP/rhaff-image-venv/bin/python" .github/scripts/optimize-images.py "$DIR/release.tar"
 
           ssh -T \
             -i "$DIR/key" \
