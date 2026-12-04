@@ -1,0 +1,45 @@
+name: RHAFF CLUSTER Monitor
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '*/5 * * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rhaff-cluster-monitor
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+
+    steps:
+      - name: Check VPS availability
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          FAILED=0
+
+          for IP in 169.58.113.212 77.216.187.247; do
+            echo "=== VPS $IP ==="
+
+            if curl -fsS \
+              --connect-timeout 5 \
+              --max-time 15 \
+              --resolve "rhaffservice.com:443:$IP" \
+              -o /dev/null \
+              -w 'HTTP: %{http_code} | Temps: %{time_total}s\n' \
+              https://rhaffservice.com/; then
+              echo "STATUS: ONLINE"
+            else
+              echo "STATUS: OFFLINE"
+              FAILED=1
+            fi
+          done
+
+          exit "$FAILED"
