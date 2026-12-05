@@ -16,7 +16,9 @@ export async function migrateAdmin(env) {
   for (const sql of [
     'CREATE TABLE IF NOT EXISTS app_catalog_versions (revision INTEGER PRIMARY KEY, changes_json TEXT NOT NULL, actor_id TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)',
     'CREATE TABLE IF NOT EXISTS app_admin_audit (id INTEGER PRIMARY KEY AUTOINCREMENT, actor_id TEXT NOT NULL, action TEXT NOT NULL, target TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)',
-    'CREATE TABLE IF NOT EXISTS app_hidden_reviews (review_id INTEGER PRIMARY KEY)'
+    'CREATE TABLE IF NOT EXISTS app_hidden_reviews (review_id INTEGER PRIMARY KEY)',
+    'CREATE TABLE IF NOT EXISTS app_v4_settings(key TEXT PRIMARY KEY,value TEXT NOT NULL)',
+    'CREATE TABLE IF NOT EXISTS app_v4_deleted(user_id TEXT PRIMARY KEY,deleted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)'
   ]) await env.DB.prepare(sql).run();
 }
 
@@ -25,6 +27,7 @@ function normalize(raw,original) {
   const mode=raw.kind;
   if (original ? mode!==kind(original) : !['fixed','options'].includes(mode)) throw Error('Type de produit invalide');
   const p={id:raw.id,kind:mode,active:raw.active===true};
+  if(raw.position!==undefined){if(!Number.isSafeInteger(raw.position)||raw.position<1||raw.position>MAX)throw Error('Position invalide');p.position=raw.position;}
   if (typeof raw.active!=='boolean'||!CATEGORIES.has(raw.cat)) throw Error('Catégorie ou visibilité invalide');
   p.cat=raw.cat;
   for (const f of fields) { const v=text(raw[f],f==='desc'?4000:f==='short'?500:150,f!=='name'); if(v===null)throw Error('Texte invalide : '+f); p[f]=v; }
@@ -53,7 +56,8 @@ export async function loadCatalog(env){
   const changes=row?JSON.parse(row.changes_json):[];
   const entries=new Map(BASE_PRODUCTS.map(p=>[p.id,editable(p)]));
   for(const e of changes) entries.set(e.id,normalize(e,BASE.get(e.id)));
-  return {revision:row?Number(row.revision):0,entries:[...entries.values()],changes,products:[...entries.values()].map(merge).filter(Boolean)};
+  const ordered=[...entries.values()].map((e,i)=>({...e,position:e.position??i+1})).sort((a,b)=>a.position-b.position);
+  return {revision:row?Number(row.revision):0,entries:ordered,changes,products:ordered.map(merge).filter(Boolean)};
 }
 export async function paymentCatalog(env){
   const {revision,products}=await loadCatalog(env);
@@ -69,16 +73,16 @@ async function gate(request,env,auth){
 }
 async function body(request){const raw=await request.text();if(raw.length>300000)throw Error('Requête trop volumineuse');return JSON.parse(raw);}
 const TABLES={
-  users:'SELECT u.id,u.name,u.email,u.emailVerified,u.createdAt,COALESCE(w.balance,0) balance FROM "user" u LEFT JOIN app_wallets w ON w.user_id=u.id ORDER BY u.createdAt DESC,u.id',
-  orders:'SELECT id,ref,user_id,product_name,amount,status,payment_source,created_at FROM app_orders ORDER BY id DESC',
-  payments:'SELECT reference,user_id,product_name,amount,payment_kind,status,created_at,finalized_at FROM app_payments ORDER BY created_at DESC,reference',
+  users:'SELECT u.id,u.name,u.email,u.emailVerified,u.createdAt,COALESCE(w.balance,0) balance FROM "user" u LEFT JOIN app_wallets w ON w.user_id=u.id WHERE NOT EXISTS(SELECT 1 FROM app_v4_deleted d WHERE d.user_id=u.id) ORDER BY u.createdAt DESC,u.id',
+  orders:'SELECT o.id,o.ref,o.user_id,o.product_name,o.amount,o.status,COALESCE(p.provider,o.payment_source) payment_source,o.created_at FROM app_orders o LEFT JOIN app_payments p ON p.reference=o.ref ORDER BY o.id DESC',
+  payments:'SELECT reference,user_id,product_name,amount,payment_kind,provider,status,created_at,finalized_at FROM app_payments ORDER BY created_at DESC,reference',
   withdrawals:'SELECT id,user_id,amount,status,created_at FROM app_withdrawals ORDER BY id DESC',
   reviews:'SELECT r.id,r.author,r.service,r.rating,r.comment,r.created_at,CASE WHEN h.review_id IS NULL THEN 0 ELSE 1 END hidden FROM app_reviews r LEFT JOIN app_hidden_reviews h ON h.review_id=r.id ORDER BY r.id DESC',
   support:'SELECT id,user_id,role,content,created_at FROM app_support_messages ORDER BY id DESC',
-  audit:'SELECT actor_id,action,target,created_at FROM app_admin_audit UNION ALL SELECT actor_id,\'catalog_update\',CAST(revision AS TEXT),created_at FROM app_catalog_versions ORDER BY created_at DESC'
+  audit:'SELECT actor_id,action,target,created_at FROM app_admin_audit WHERE id>COALESCE((SELECT CAST(value AS INTEGER) FROM app_v4_settings WHERE key=\'audit_floor\'),0) UNION ALL SELECT actor_id,\'catalog_update\',CAST(revision AS TEXT),created_at FROM app_catalog_versions WHERE revision>COALESCE((SELECT CAST(value AS INTEGER) FROM app_v4_settings WHERE key=\'catalog_floor\'),0) ORDER BY created_at DESC'
 };
 async function dashboard(env){
-  const queries={users:'SELECT COUNT(*) n FROM "user"',orders:'SELECT COUNT(*) n FROM app_orders',sales:'SELECT COALESCE(SUM(amount),0) n FROM app_orders WHERE status IN (\'paid\',\'delivered\')',paidOrders:'SELECT COUNT(*) n FROM app_orders WHERE status=\'paid\'',pendingPayments:'SELECT COUNT(*) n FROM app_payments WHERE status IN (\'creating\',\'pending\')',wallets:'SELECT COALESCE(SUM(balance),0) n FROM app_wallets',withdrawals:'SELECT COUNT(*) n FROM app_withdrawals WHERE status=\'requested\'',visits:'SELECT COUNT(*) n FROM app_visits WHERE created_at>=datetime(\'now\',\'-30 days\')'};
+  const queries={users:'SELECT COUNT(*) n FROM "user" WHERE id NOT IN (SELECT user_id FROM app_v4_deleted)',orders:'SELECT COUNT(*) n FROM app_orders',sales:'SELECT COALESCE(SUM(amount),0) n FROM app_orders WHERE status IN (\'paid\',\'delivered\')',paidOrders:'SELECT COUNT(*) n FROM app_orders WHERE status=\'paid\'',pendingPayments:'SELECT COUNT(*) n FROM app_payments WHERE status IN (\'creating\',\'pending\')',wallets:'SELECT COALESCE(SUM(balance),0) n FROM app_wallets',withdrawals:'SELECT COUNT(*) n FROM app_withdrawals WHERE status=\'requested\'',visits:'SELECT COUNT(*) n FROM app_visits WHERE created_at>=datetime(\'now\',\'-30 days\')'};
   const result={};for(const [key,sql] of Object.entries(queries))result[key]=Number((await env.DB.prepare(sql).first()).n);
   const c=await loadCatalog(env);result.products=c.products.length;result.archived=c.entries.length-c.products.length;result.revision=c.revision;
   return result;
@@ -104,7 +108,8 @@ export async function handleAdminCatalog(request,env,auth,url){
     const current=await loadCatalog(env);if(!Number.isSafeInteger(b.revision)||b.revision!==current.revision)return fail('catalog_conflict_reload',409);
     const old=current.entries.find(p=>p.id===e.id);if(old&&old.kind!==e.kind)return fail('Type de produit non modifiable');
     if(!old&&current.entries.length>=MAX)return fail('Limite produits atteinte');
-    const changes=current.changes.filter(p=>p.id!==e.id);changes.push(e);
+    let changes=current.changes.filter(p=>p.id!==e.id);
+    if(e.position!==undefined){const ordered=current.entries.filter(p=>p.id!==e.id);ordered.splice(Math.min(e.position-1,ordered.length),0,e);changes=ordered.map((p,i)=>({...p,position:i+1}));}else{if(old?.position!==undefined)e.position=old.position;changes.push(e);}
     try{await env.DB.prepare('INSERT INTO app_catalog_versions(revision,changes_json,actor_id) VALUES(?,?,?)').bind(current.revision+1,JSON.stringify(changes),user.id).run();}catch(err){if(/UNIQUE|constraint/i.test(String(err)))return fail('catalog_conflict_reload',409);throw err;}
     return ok({revision:current.revision+1,product:e});
   }

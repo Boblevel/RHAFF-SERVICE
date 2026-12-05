@@ -1,3 +1,4 @@
+import {paymentMode,alphaReady,createAlphaCheckout,readAlphaCheckout,alphaSignature} from './payment-v4.js';
 const AUTH_BASE_URL = "https://auth.rhaffservice.com";
 const SITE_URL = "https://rhaffservice.com";
 const SASPAY_API_BASE = "https://api.saspay.me/api/v1";
@@ -411,7 +412,7 @@ function mapProviderStatus(value) {
 
 async function syncPayment(env, payment) {
   if (!payment?.provider_id || payment.status === "paid" || payment.status === "failed") return payment;
-  const remote = await getSasPayCheckout(env, payment.provider_id);
+  const remote = payment.provider==='alphapay' ? await readAlphaCheckout(env,payment) : await getSasPayCheckout(env, payment.provider_id);
   const next = mapProviderStatus(remote?.status);
   if (next === "paid") {
     if (String(remote.id ?? "") !== String(payment.provider_id) ||
@@ -464,13 +465,13 @@ async function verifyWebhook(request, env, raw) {
   return constantEqual(signature, expected);
 }
 
-async function reconcilePending(env, limit = 50) {
+async function reconcilePending(env, limit = 50, provider = 'saspay') {
   const rows = await env.DB.prepare(
     `SELECT * FROM app_payments
-     WHERE status='pending' AND provider_id IS NOT NULL
+     WHERE status='pending' AND provider_id IS NOT NULL AND provider=?
        AND created_at >= datetime('now','-1 day')
      ORDER BY created_at DESC LIMIT ?`,
-  ).bind(limit).all();
+  ).bind(provider,limit).all();
   let checked = 0;
   let errors = 0;
   let paid = 0;
@@ -503,16 +504,19 @@ async function handlePaymentStart(request, env, auth) {
     : purchase?.productName || "";
   if (!amount || !productName) return json({ error: "invalid_payment" }, 400);
   if (purchase && (purchase.revision > 0 || body.amount !== undefined) && Number(body.amount) !== purchase.amount) { signal(env, gate.session.user.id, "price_mismatch"); return json({ error: "catalog_price_changed", message: "Tarif modifié. Actualisez le catalogue avant de payer." }, 409); }
-  if (!env.SASPAY_SECRET_KEY) return json({ error: "payment_not_configured" }, 503);
+  const provider=paymentMode(env);
+  if(provider==='disabled')return json({error:"payments_disabled",message:"Les paiements sont temporairement suspendus."},503);
+  if(provider==='alphapay'&&!alphaReady(env)||provider==='saspay'&&!env.SASPAY_SECRET_KEY)return json({error:"payment_not_configured"},503);
+  if(provider==='alphapay'&&amount<200)return json({error:"payment_minimum",message:"Minimum AlphaPay : 200 FCFA."},400);
 
   const reference = `RHAFF-${Date.now()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
   await env.DB.prepare(
-    `INSERT INTO app_payments(reference,user_id,product_name,amount,payment_kind,status)
-     VALUES(?,?,?,?,?,'creating')`,
-  ).bind(reference, gate.session.user.id, productName, amount, paymentKind).run();
+    `INSERT INTO app_payments(reference,user_id,product_name,amount,payment_kind,status,provider)
+     VALUES(?,?,?,?,?,'creating',?)`,
+  ).bind(reference, gate.session.user.id, productName, amount, paymentKind,provider).run();
 
   try {
-    const remote = await createSasPayCheckout(env, {
+    const remote = await (provider==='alphapay'?createAlphaCheckout:createSasPayCheckout)(env, {
       reference,
       amount,
       product_name: productName,
@@ -580,6 +584,20 @@ async function handleWebhook(request, env) {
   return json({ ok: true, event: eventType, reconciliation });
 }
 
+async function handleAlphaWebhook(request,env){
+  const raw=Buffer.from(await request.arrayBuffer());if(raw.length>65536)return json({error:'payload_too_large'},413);
+  if(!alphaSignature(env,raw,request.headers))return json({error:'invalid_signature'},401);
+  let data;try{data=JSON.parse(raw.toString('utf8'));}catch{return json({error:'invalid_json'},400);}
+  if(typeof data?.event!=='string'||request.headers.get('x-webhook-event')!==data.event||!data.data||typeof data.data!=='object'||Array.isArray(data.data))return json({error:'invalid_event'},400);
+  const result=data.event.startsWith('transaction.')?await reconcilePending(env,50,'alphapay'):{checked:0,paid:0,failed:0,errors:0};
+  if(result.errors)return json({error:'reconciliation_failed'},503);
+  const eventId='alphapay:'+await hmacHex(env.ALPHAPAY_WEBHOOK_SECRET,raw.toString('utf8'));
+  await env.DB.prepare("INSERT INTO app_webhook_events(event_id) VALUES(?) ON CONFLICT(event_id) DO NOTHING").bind(eventId).run();
+  return json({ok:true,reconciliation:result});
+}
+// Keep the original provider on every transaction; switching only affects new checkouts.
+let alphaCursor='';
+export async function pollAlphaV4(env){if(!alphaReady(env))return;const rows=(await env.DB.prepare("SELECT * FROM app_payments WHERE provider='alphapay' AND status='pending' AND provider_id IS NOT NULL AND reference>? ORDER BY reference LIMIT 10").bind(alphaCursor).all()).results||[];if(!rows.length)alphaCursor='';for(const p of rows){alphaCursor=p.reference;try{await syncPayment(env,p);}catch{console.warn('AlphaPay payment reconciliation unconfirmed');}}}
 async function handleWallet(request, env, auth) {
   const gate = await requireSession(request, auth);
   if (gate.response) return gate.response;
@@ -592,13 +610,14 @@ async function handleOrders(request, env, auth) {
   const gate = await requireSession(request, auth);
   if (gate.response) return gate.response;
   const rows = await env.DB.prepare(
-    `SELECT ref,product_name,amount,status,payment_source,created_at
-     FROM app_orders WHERE user_id=? ORDER BY created_at DESC LIMIT 30`,
+    `SELECT o.ref,o.product_name,o.amount,o.status,COALESCE(p.provider,o.payment_source) payment_source,o.created_at
+     FROM app_orders o LEFT JOIN app_payments p ON p.reference=o.ref WHERE o.user_id=? ORDER BY o.created_at DESC LIMIT 30`,
   ).bind(gate.session.user.id).all();
   return json({ orders: rows.results || [] });
 }
 
 async function handlePayFromBalance(request, env, auth) {
+  if(paymentMode(env)==='disabled')return json({error:"payments_disabled",message:"Les paiements sont temporairement suspendus."},503);
   const gate = await requireSession(request, auth);
   if (gate.response) return gate.response;
   const body = await readJson(request);
@@ -815,12 +834,13 @@ export async function handleAppRequest(request, env, auth) {
   const url = new URL(request.url);
   try {
     if (operationPath(url.pathname)) return await handleOperations(request, env, auth, url);
-    if (url.pathname !== "/api/webhooks/saspay" && !url.pathname.startsWith("/media/")) {
+    if (!url.pathname.startsWith("/api/webhooks/") && !url.pathname.startsWith("/media/")) {
       const session = await sessionFor(request, auth);
       if (session?.user?.id && accountRestricted(env, session.user.id)) return json({ error: "account_restricted" }, 403);
     }
     if (url.pathname === "/api/app/catalog" || url.pathname.startsWith("/api/app/admin/")) return await handleAdminCatalog(request, env, auth, url);
     if (url.pathname.startsWith("/media/")) return await handleMedia(request, env, url);
+    if(url.pathname==='/api/webhooks/alphapay'){if(request.method==='GET'||request.method==='HEAD')return json({ok:true,service:"alphapay-webhook"});if(request.method==='POST')return await handleAlphaWebhook(request,env);}
     if (url.pathname === "/api/webhooks/saspay" && request.method === "POST") return await handleWebhook(request, env);
     if (url.pathname === "/api/payments/start" && request.method === "POST") return await handlePaymentStart(request, env, auth);
     if (url.pathname === "/api/payments/status" && request.method === "POST") return await handlePaymentStatus(request, env, auth);
