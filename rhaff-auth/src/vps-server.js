@@ -1,3 +1,7 @@
+import {Readable} from 'node:stream';
+import {pipeline} from 'node:stream/promises';
+import {startCleanupV4} from './v4-operations.js';
+import {pollAlphaV4} from './app.js';
 import { createServer } from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
 import { mkdir } from 'node:fs/promises';
@@ -15,6 +19,7 @@ if (env.SASPAY_ENABLED !== 'true' || !env.SASPAY_SECRET_KEY || !env.SASPAY_WEBHO
 }
 const migrated = await handler.fetch(new Request('https://auth.rhaffservice.com/__admin/migrate', {method:'POST',headers:{Authorization:'Bearer '+env.MIGRATION_TOKEN}}),env);
 if (!migrated.ok) throw Error('Database migration failed: '+await migrated.text());
+startCleanupV4(env);let polling=false;const poll=setInterval(async()=>{if(polling)return;polling=true;try{await pollAlphaV4(env);}catch{console.warn('AlphaPay reconciliation unavailable');}finally{polling=false;}},60000);poll.unref();
 createServer(async (req,res) => {
   try {
     if (!req.url?.startsWith('/') || req.url.startsWith('//')) {res.writeHead(400).end();return;}
@@ -27,6 +32,6 @@ createServer(async (req,res) => {
     const response=await handler.fetch(request,env);
     for(const [k,v] of response.headers) if(k!=='set-cookie') res.setHeader(k,v);
     const cookies=response.headers.getSetCookie(); if(cookies.length)res.setHeader('Set-Cookie',cookies);
-    res.statusCode=response.status;res.end(Buffer.from(await response.arrayBuffer()));
+    res.statusCode=response.status;if(req.url.split('?')[0]==='/api/app/delivery-download'&&response.body){await pipeline(Readable.fromWeb(response.body),res);}else res.end(Buffer.from(await response.arrayBuffer()));
   } catch {if(!res.headersSent)res.writeHead(500);res.end();}
 }).listen(18090,'0.0.0.0');

@@ -321,7 +321,7 @@ export default {
       return addCors(json({ ok: true, service: "rhaff-auth" }), origin);
     }
 
-    const isWebhook = url.pathname === "/api/webhooks/saspay";
+    const isWebhook = ["/api/webhooks/saspay","/api/webhooks/alphapay"].includes(url.pathname);
     const isMedia = url.pathname.startsWith("/media/");
     const isAppApi = url.pathname.startsWith("/api/app/") || url.pathname.startsWith("/api/payments/");
 
