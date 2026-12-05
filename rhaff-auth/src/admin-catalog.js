@@ -1,0 +1,125 @@
+import { BASE_PRODUCTS } from './catalog-seed.js';
+
+const ORIGINS = new Set(['https://rhaffservice.com','https://www.rhaffservice.com']);
+const CATEGORIES = new Set(['comptes','vpn','ia','formation','streaming','social']);
+const ID = /^[a-z0-9][a-z0-9-]{0,79}$/;
+const MAX = 200;
+const BASE = new Map(BASE_PRODUCTS.map(p => [p.id,p]));
+const fields = ['name','short','desc'];
+const kind = p => p.free ? 'free' : p.waSelect ? 'quote' : p.vpnOptions ? 'options' : 'fixed';
+const fail = (error,status=400) => Response.json({error},{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+const ok = (data,status=200) => Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+const text = (x,n,empty=false) => typeof x==='string' && x.length<=n && (empty||x.trim()) && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(x) ? x.trim() : null;
+const money = x => Number.isSafeInteger(x)&&x>=1&&x<=5_000_000;
+
+export async function migrateAdmin(env) {
+  for (const sql of [
+    'CREATE TABLE IF NOT EXISTS app_catalog_versions (revision INTEGER PRIMARY KEY, changes_json TEXT NOT NULL, actor_id TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)',
+    'CREATE TABLE IF NOT EXISTS app_admin_audit (id INTEGER PRIMARY KEY AUTOINCREMENT, actor_id TEXT NOT NULL, action TEXT NOT NULL, target TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)',
+    'CREATE TABLE IF NOT EXISTS app_hidden_reviews (review_id INTEGER PRIMARY KEY)'
+  ]) await env.DB.prepare(sql).run();
+}
+
+function normalize(raw,original) {
+  if (!raw || typeof raw!=='object' || Array.isArray(raw) || typeof raw.id!=='string' || !ID.test(raw.id) || ['constructor','prototype'].includes(raw.id)) throw Error('Identifiant invalide');
+  const mode=raw.kind;
+  if (original ? mode!==kind(original) : !['fixed','options'].includes(mode)) throw Error('Type de produit invalide');
+  const p={id:raw.id,kind:mode,active:raw.active===true};
+  if (typeof raw.active!=='boolean'||!CATEGORIES.has(raw.cat)) throw Error('Catégorie ou visibilité invalide');
+  p.cat=raw.cat;
+  for (const f of fields) { const v=text(raw[f],f==='desc'?4000:f==='short'?500:150,f!=='name'); if(v===null)throw Error('Texte invalide : '+f); p[f]=v; }
+  if(mode==='fixed'){if(!money(raw.price))throw Error('Prix invalide');p.price=raw.price;}
+  if(mode==='options'||mode==='quote'){
+    if(!Array.isArray(raw.options)||raw.options.length<1||raw.options.length>30)throw Error('Options invalides');
+    const labels=new Set();p.options=raw.options.map(o=>{const label=text(o?.label,80);if(!label||labels.has(label))throw Error('Option invalide ou doublon');labels.add(label);if(mode==='options'&&!money(o.price))throw Error('Prix option invalide');return mode==='options'?{label,price:o.price}:{label};});
+  }
+  return p;
+}
+function editable(p){const k=kind(p);return {id:p.id,kind:k,active:true,cat:p.cat,name:p.name,short:p.short||'',desc:p.desc||'',...(k==='fixed'?{price:p.price}:k==='options'?{options:p.vpnOptions.map(({label,price})=>({label,price}))}:k==='quote'?{options:p.waSelect.map(label=>({label}))}:{})};}
+function merge(e){
+  const base=BASE.get(e.id);const initial=base?editable(base):null;
+  if(!e.active)return null;
+  const p={...(base||{id:e.id,icon:'fa-box',badge:'new',grad:'linear-gradient(135deg,#0f172a,#475569)',tags:[]}),name:e.name,short:e.short,desc:e.desc,cat:e.cat};
+  p.adminFields=fields.filter(f=>!initial||initial[f]!==e[f]);
+  if(e.kind==='fixed'){p.price=e.price;if(!initial||initial.price!==e.price||initial.name!==e.name)p.wa=`Bonjour, je souhaite commander ${e.name} (${e.price} XOF).`;}
+  if(e.kind==='options'){
+    if(!initial||JSON.stringify(initial.options)!==JSON.stringify(e.options)||initial.name!==e.name){p.vpnOptions=e.options.map(o=>({...o,wa:`Bonjour, je souhaite commander ${e.name} — ${o.label} (${o.price} XOF).`}));p.price=e.options[0].price;p.wa=`Bonjour, je souhaite commander ${e.name}.`;}
+  }
+  if(e.kind==='quote')p.waSelect=e.options.map(o=>o.label);
+  return p;
+}
+export async function loadCatalog(env){
+  const row=await env.DB.prepare('SELECT revision,changes_json FROM app_catalog_versions ORDER BY revision DESC LIMIT 1').first();
+  const changes=row?JSON.parse(row.changes_json):[];
+  const entries=new Map(BASE_PRODUCTS.map(p=>[p.id,editable(p)]));
+  for(const e of changes) entries.set(e.id,normalize(e,BASE.get(e.id)));
+  return {revision:row?Number(row.revision):0,entries:[...entries.values()],changes,products:[...entries.values()].map(merge).filter(Boolean)};
+}
+export async function paymentCatalog(env){
+  const {revision,products}=await loadCatalog(env);
+  const catalog=Object.create(null);
+  for(const p of products){if(p.free||p.waSelect)continue;catalog[p.id]={name:p.name,...(p.vpnOptions?{options:Object.fromEntries(p.vpnOptions.map(o=>[o.label,o.price]))}:{price:p.price})};}
+  return {revision,catalog};
+}
+async function gate(request,env,auth){
+  let session;try{session=await auth.api.getSession({headers:request.headers});}catch{return null;}
+  const email=String(session?.user?.email||'').trim().toLowerCase();
+  const allowed=String(env.ADMIN_EMAILS||'').split(',').map(v=>v.trim().toLowerCase()).filter(Boolean);
+  return session?.user?.id&&session.user.emailVerified&&allowed.includes(email)?session.user:null;
+}
+async function body(request){const raw=await request.text();if(raw.length>300000)throw Error('Requête trop volumineuse');return JSON.parse(raw);}
+const TABLES={
+  users:'SELECT u.id,u.name,u.email,u.emailVerified,u.createdAt,COALESCE(w.balance,0) balance FROM "user" u LEFT JOIN app_wallets w ON w.user_id=u.id ORDER BY u.createdAt DESC,u.id',
+  orders:'SELECT id,ref,user_id,product_name,amount,status,payment_source,created_at FROM app_orders ORDER BY id DESC',
+  payments:'SELECT reference,user_id,product_name,amount,payment_kind,status,created_at,finalized_at FROM app_payments ORDER BY created_at DESC,reference',
+  withdrawals:'SELECT id,user_id,amount,status,created_at FROM app_withdrawals ORDER BY id DESC',
+  reviews:'SELECT r.id,r.author,r.service,r.rating,r.comment,r.created_at,CASE WHEN h.review_id IS NULL THEN 0 ELSE 1 END hidden FROM app_reviews r LEFT JOIN app_hidden_reviews h ON h.review_id=r.id ORDER BY r.id DESC',
+  support:'SELECT id,user_id,role,content,created_at FROM app_support_messages ORDER BY id DESC',
+  audit:'SELECT actor_id,action,target,created_at FROM app_admin_audit UNION ALL SELECT actor_id,\'catalog_update\',CAST(revision AS TEXT),created_at FROM app_catalog_versions ORDER BY created_at DESC'
+};
+async function dashboard(env){
+  const queries={users:'SELECT COUNT(*) n FROM "user"',orders:'SELECT COUNT(*) n FROM app_orders',sales:'SELECT COALESCE(SUM(amount),0) n FROM app_orders WHERE status IN (\'paid\',\'delivered\')',paidOrders:'SELECT COUNT(*) n FROM app_orders WHERE status=\'paid\'',pendingPayments:'SELECT COUNT(*) n FROM app_payments WHERE status IN (\'creating\',\'pending\')',wallets:'SELECT COALESCE(SUM(balance),0) n FROM app_wallets',withdrawals:'SELECT COUNT(*) n FROM app_withdrawals WHERE status=\'requested\'',visits:'SELECT COUNT(*) n FROM app_visits WHERE created_at>=datetime(\'now\',\'-30 days\')'};
+  const result={};for(const [key,sql] of Object.entries(queries))result[key]=Number((await env.DB.prepare(sql).first()).n);
+  const c=await loadCatalog(env);result.products=c.products.length;result.archived=c.entries.length-c.products.length;result.revision=c.revision;
+  return result;
+}
+function auditedWrite(env,actor,action,target,fn){
+  // Only the actual VPS SQLite adapter exposes AUTH_DB. Never emulate transactions with independent requests.
+  const db=env.AUTH_DB;if(!db||typeof db.exec!=='function')throw Error('Transaction locale indisponible');
+  db.exec('BEGIN IMMEDIATE');try{const changed=fn(db);if(!changed){db.exec('ROLLBACK');return false;}db.prepare('INSERT INTO app_admin_audit(actor_id,action,target) VALUES(?,?,?)').run(actor,action,String(target));db.exec('COMMIT');return true;}catch(e){try{db.exec('ROLLBACK');}catch{}throw e;}
+}
+export async function handleAdminCatalog(request,env,auth,url){
+  const path=url.pathname,method=request.method;
+  if(path==='/api/app/catalog'){
+    if(method!=='GET')return fail('method_not_allowed',405);
+    const {revision,products}=await loadCatalog(env);return ok({revision,products});
+  }
+  if(method!=='GET'&&!ORIGINS.has(request.headers.get('Origin')))return fail('origin_not_allowed',403);
+  const user=await gate(request,env,auth);if(!user)return fail('admin_required',403);
+  if(path==='/api/app/admin/me'&&method==='GET')return ok({name:user.name,email:user.email});
+  if(path==='/api/app/admin/dashboard'&&method==='GET')return ok(await dashboard(env));
+  if(path==='/api/app/admin/catalog'&&method==='GET'){const {revision,entries}=await loadCatalog(env);return ok({revision,entries});}
+  if(path==='/api/app/admin/catalog'&&method==='POST'){
+    let b,e;try{b=await body(request);e=normalize(b.product,BASE.get(b.product?.id));}catch(err){return fail(err.message);}
+    const current=await loadCatalog(env);if(!Number.isSafeInteger(b.revision)||b.revision!==current.revision)return fail('catalog_conflict_reload',409);
+    const old=current.entries.find(p=>p.id===e.id);if(old&&old.kind!==e.kind)return fail('Type de produit non modifiable');
+    if(!old&&current.entries.length>=MAX)return fail('Limite produits atteinte');
+    const changes=current.changes.filter(p=>p.id!==e.id);changes.push(e);
+    try{await env.DB.prepare('INSERT INTO app_catalog_versions(revision,changes_json,actor_id) VALUES(?,?,?)').bind(current.revision+1,JSON.stringify(changes),user.id).run();}catch(err){if(/UNIQUE|constraint/i.test(String(err)))return fail('catalog_conflict_reload',409);throw err;}
+    return ok({revision:current.revision+1,product:e});
+  }
+  const m=path.match(/^\/api\/app\/admin\/([a-z]+)$/);
+  if(m&&method==='GET'&&Object.hasOwn(TABLES,m[1])){
+    const page=Number(url.searchParams.get('page')||0);if(!Number.isSafeInteger(page)||page<0||page>100000)return fail('invalid_page');
+    const rows=(await env.DB.prepare(TABLES[m[1]]+' LIMIT ? OFFSET ?').bind(51,page*50).all()).results||[];return ok({rows:rows.slice(0,50),more:rows.length>50,page});
+  }
+  if(path==='/api/app/admin/order-deliver'&&method==='POST'){
+    let b;try{b=await body(request);}catch{return fail('invalid_json');}if(!Number.isSafeInteger(b.id)||b.id<1)return fail('invalid_id');
+    const changed=auditedWrite(env,user.id,'order_delivered',b.id,db=>Number(db.prepare("UPDATE app_orders SET status='delivered' WHERE id=? AND status='paid'").run(b.id).changes)===1);return changed?ok({success:true}):fail('order_not_paid_or_already_delivered',409);
+  }
+  if(path==='/api/app/admin/review-visibility'&&method==='POST'){
+    let b;try{b=await body(request);}catch{return fail('invalid_json');}if(!Number.isSafeInteger(b.id)||b.id<1||typeof b.hidden!=='boolean')return fail('invalid_review');
+    const changed=auditedWrite(env,user.id,b.hidden?'review_hidden':'review_restored',b.id,db=>{if(!db.prepare('SELECT 1 FROM app_reviews WHERE id=?').get(b.id))return false;const q=b.hidden?'INSERT OR IGNORE INTO app_hidden_reviews(review_id) VALUES(?)':'DELETE FROM app_hidden_reviews WHERE review_id=?';return Number(db.prepare(q).run(b.id).changes)===1;});return changed?ok({success:true}):fail('review_not_found_or_unchanged',409);
+  }
+  return fail('not_found',404);
+}
