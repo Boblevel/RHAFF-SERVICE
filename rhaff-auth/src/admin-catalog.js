@@ -4,7 +4,7 @@ const ORIGINS = new Set(['https://rhaffservice.com','https://www.rhaffservice.co
 const CATEGORIES = new Set(['comptes','vpn','ia','formation','streaming','social']);
 const ID = /^[a-z0-9][a-z0-9-]{0,79}$/;
 const MAX = 200;
-const BASE = new Map(BASE_PRODUCTS.map(p => [p.id,p]));
+const BASE = new Map(BASE_PRODUCTS.map(p => {if(p.id!== 'vpn-premium')return [p.id,p];const {vpnOptions,price,wa,...rest}=p;return [p.id,{...rest,free:true,directUrl:"https://apkpure.com/p/com.barkatunnel.app",short:"Téléchargez gratuitement Barka Tunnel. Les abonnements VPN restent payants.",desc:"Application Barka Tunnel pour Android. Téléchargement gratuit ; les abonnements VPN sont disponibles dans l’application.",tags:["Téléchargement Android","Abonnements disponibles dans l’application"]}];}));
 const fields = ['name','short','desc'];
 const kind = p => p.free ? 'free' : p.waSelect ? 'quote' : p.vpnOptions ? 'options' : 'fixed';
 const fail = (error,status=400) => Response.json({error},{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
@@ -43,7 +43,7 @@ function merge(e){
   const base=BASE.get(e.id);const initial=base?editable(base):null;
   if(!e.active)return null;
   const p={...(base||{id:e.id,icon:'fa-box',badge:'new',grad:'linear-gradient(135deg,#0f172a,#475569)',tags:[]}),name:e.name,short:e.short,desc:e.desc,cat:e.cat};
-  p.adminFields=fields.filter(f=>!initial||initial[f]!==e[f]);
+  p.adminFields=fields.filter(f=>e.id==='vpn-premium'||!initial||initial[f]!==e[f]);
   if(e.kind==='fixed'){p.price=e.price;if(!initial||initial.price!==e.price||initial.name!==e.name)p.wa=`Bonjour, je souhaite commander ${e.name} (${e.price} XOF).`;}
   if(e.kind==='options'){
     if(!initial||JSON.stringify(initial.options)!==JSON.stringify(e.options)||initial.name!==e.name){p.vpnOptions=e.options.map(o=>({...o,wa:`Bonjour, je souhaite commander ${e.name} — ${o.label} (${o.price} XOF).`}));p.price=e.options[0].price;p.wa=`Bonjour, je souhaite commander ${e.name}.`;}
@@ -53,8 +53,8 @@ function merge(e){
 }
 export async function loadCatalog(env){
   const row=await env.DB.prepare('SELECT revision,changes_json FROM app_catalog_versions ORDER BY revision DESC LIMIT 1').first();
-  const changes=row?JSON.parse(row.changes_json):[];
-  const entries=new Map(BASE_PRODUCTS.map(p=>[p.id,editable(p)]));
+  const changes=(row?JSON.parse(row.changes_json):[]).map(e=>{if(e.id!=='vpn-premium'||e.kind==='free')return e;const {price,options,...rest}=e;return {...rest,kind:'free',short:"Téléchargez gratuitement Barka Tunnel. Les abonnements VPN restent payants.",desc:"Application Barka Tunnel pour Android. Téléchargement gratuit ; les abonnements VPN sont disponibles dans l’application."};});
+  const entries=new Map([...BASE.values()].map(p=>[p.id,editable(p)]));
   for(const e of changes) entries.set(e.id,normalize(e,BASE.get(e.id)));
   const ordered=[...entries.values()].map((e,i)=>({...e,position:e.position??i+1})).sort((a,b)=>a.position-b.position);
   return {revision:row?Number(row.revision):0,entries:ordered,changes,products:ordered.map(merge).filter(Boolean)};
@@ -75,7 +75,7 @@ async function body(request){const raw=await request.text();if(raw.length>300000
 const TABLES={
   users:'SELECT u.id,u.name,u.email,u.emailVerified,u.createdAt,COALESCE(w.balance,0) balance FROM "user" u LEFT JOIN app_wallets w ON w.user_id=u.id WHERE NOT EXISTS(SELECT 1 FROM app_v4_deleted d WHERE d.user_id=u.id) ORDER BY u.createdAt DESC,u.id',
   orders:'SELECT o.id,o.ref,o.user_id,o.product_name,o.amount,o.status,COALESCE(p.provider,o.payment_source) payment_source,o.created_at FROM app_orders o LEFT JOIN app_payments p ON p.reference=o.ref ORDER BY o.id DESC',
-  payments:'SELECT reference,user_id,product_name,amount,payment_kind,provider,status,created_at,finalized_at FROM app_payments ORDER BY created_at DESC,reference',
+  payments:'SELECT reference,user_id,product_name,amount,payment_kind,provider,status,created_at,finalized_at FROM app_payments WHERE status IN (\'creating\',\'pending\') OR rowid>COALESCE((SELECT CAST(value AS INTEGER) FROM app_v4_settings WHERE key=\'payments_floor\'),0) ORDER BY created_at DESC,reference',
   withdrawals:'SELECT id,user_id,amount,status,created_at FROM app_withdrawals ORDER BY id DESC',
   reviews:'SELECT r.id,r.author,r.service,r.rating,r.comment,r.created_at,CASE WHEN h.review_id IS NULL THEN 0 ELSE 1 END hidden FROM app_reviews r LEFT JOIN app_hidden_reviews h ON h.review_id=r.id ORDER BY r.id DESC',
   support:'SELECT id,user_id,role,content,created_at FROM app_support_messages ORDER BY id DESC',
@@ -83,6 +83,8 @@ const TABLES={
 };
 async function dashboard(env){
   const queries={users:'SELECT COUNT(*) n FROM "user" WHERE id NOT IN (SELECT user_id FROM app_v4_deleted)',orders:'SELECT COUNT(*) n FROM app_orders',sales:'SELECT COALESCE(SUM(amount),0) n FROM app_orders WHERE status IN (\'paid\',\'delivered\')',paidOrders:'SELECT COUNT(*) n FROM app_orders WHERE status=\'paid\'',pendingPayments:'SELECT COUNT(*) n FROM app_payments WHERE status IN (\'creating\',\'pending\')',wallets:'SELECT COALESCE(SUM(balance),0) n FROM app_wallets',withdrawals:'SELECT COUNT(*) n FROM app_withdrawals WHERE status=\'requested\'',visits:'SELECT COUNT(*) n FROM app_visits WHERE created_at>=datetime(\'now\',\'-30 days\')'};
+  queries.newReviews="SELECT COUNT(*) n FROM app_reviews WHERE id>COALESCE((SELECT CAST(value AS INTEGER) FROM app_v4_settings WHERE key='reviews_seen'),0)";
+  queries.reviewMax='SELECT COALESCE(MAX(id),0) n FROM app_reviews';
   const result={};for(const [key,sql] of Object.entries(queries))result[key]=Number((await env.DB.prepare(sql).first()).n);
   const c=await loadCatalog(env);result.products=c.products.length;result.archived=c.entries.length-c.products.length;result.revision=c.revision;
   return result;

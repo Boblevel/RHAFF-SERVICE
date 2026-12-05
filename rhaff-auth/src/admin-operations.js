@@ -37,7 +37,8 @@ export async function handleOperations(request,env,auth,url){
   if(accountRestricted(env,u.id))return err('account_restricted',403);
   if(path==='/api/app/deliveries'&&method==='GET'){
     const ref=url.searchParams.get('ref')||'';if(!ref||ref.length>160)return err('invalid_reference');
-    return out({rows:db.prepare('SELECT d.id,d.note,d.filename,d.bytes,d.created_at,d.expires_at,d.purged FROM app_order_deliveries d JOIN app_orders o ON o.id=d.order_id WHERE o.user_id=? AND o.ref=? AND o.status IN (\'paid\',\'delivered\') ORDER BY d.created_at,d.id').all(u.id,ref)});
+    const order=db.prepare("SELECT ref,product_name,amount,status,created_at FROM app_orders WHERE user_id=? AND ref=? AND status IN ('paid','delivered')").get(u.id,ref);if(!order)return out({order:null,rows:[]});
+    return out({order,rows:db.prepare('SELECT d.id,d.note,d.filename,d.bytes,d.created_at,d.expires_at,d.purged FROM app_order_deliveries d JOIN app_orders o ON o.id=d.order_id WHERE o.user_id=? AND o.ref=? AND o.status IN (\'paid\',\'delivered\') ORDER BY d.created_at,d.id').all(u.id,ref)});
   }
   if(path==='/api/app/delivery-download'&&method==='GET'){
     const id=url.searchParams.get('id');if(!validId(id))return err('not_found',404);
