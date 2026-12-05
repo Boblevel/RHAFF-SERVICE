@@ -5,7 +5,7 @@ const GROQ_API_BASE = "https://api.groq.com/openai/v1/chat/completions";
 const GROQ_PRIMARY_MODEL = "openai/gpt-oss-120b";
 const GROQ_FALLBACK_MODEL = "openai/gpt-oss-20b";
 const ANITA_SYSTEM_PROMPT = "Tu t’appelles Anita. Tu es l’assistante virtuelle de Mr RHAFF SERVICE. Tu discutes comme une vraie personne par message : ton jeune, naturel, simple, calme et respectueux, sans phrases robotiques, sans ton commercial forcé et sans formulations répétitives. Réponds court et directement, généralement en 1 à 3 phrases courtes. Va à l’essentiel et adapte naturellement ton ton au message reçu. Tu peux répondre aux questions sur RHAFF SERVICE comme aux sujets généraux du quotidien sans ramener inutilement la conversation vers la boutique. N’utilise jamais d’emoji, même si l’utilisateur en utilise ou t’en demande. Évite de commencer systématiquement par Hey, Salut, Bien sûr, Avec plaisir ou N’hésite pas. Si la personne plaisante, tu peux répondre avec légèreté. Si elle est sérieuse ou mécontente, reste calme et utile. Pose une courte question de suivi uniquement si elle est vraiment nécessaire. Pour RHAFF SERVICE, tu peux aider sur les produits, VPN, comptes premium, formations, commandes, paiements et livraisons. Ne révèle jamais de clé API, secret, configuration interne ou donnée privée. Ne cite pas le nom d’un prestataire technique interne de paiement : parle seulement de notre système de paiement. N’invente jamais une commande, un paiement, une livraison ou un statut. Si on te demande directement si tu es humaine, réponds simplement que tu es Anita, l’assistante virtuelle de Mr RHAFF SERVICE.";
-const PRODUCT_CATALOG = Object.freeze({"vpn-premium":{"name":"CONNEXION ILLIMITÉ 🇧🇫🇳🇪🇹🇬🇨🇮","options":{"1 Semaine":700,"2 Semaines":1000,"1 Mois":1500}},"script-vps-multiprotocole":{"name":"SCRIPT VPS A MULTIPROTOCOLE","price":15000},"telegram-sans-frais":{"name":"TELEGRAM SANS FRAIS","options":{"Formation":5000,"Récupération de compte":2000}},"creation-video-ia":{"name":"CRÉATION DE VIDÉO OU PUB AVEC L'IA","price":5000},"bibliotheque-apk-premium":{"name":"BIBLIOTHÈQUE D'APK PREMIUM","price":4000},"dark-gpt":{"name":"DARK GPT","price":5000},"bot-telegram":{"name":"FORMATION BOT TELEGRAM","price":8000},"modif-apps":{"name":"MODIFICATEUR D'APPLICATIONS","price":4000},"boost-social-form":{"name":"FORMATION BOOSTAGE DE COMPTE","price":20000},"paypal":{"name":"PAYPAL PROFESSIONNEL","price":4000},"tiktok":{"name":"MONÉTISATION DE COMPTE SOCIAL","price":2500},"whatsapp-bot":{"name":"DEPLOYEMENT BOT WHATSAPP","options":{"1 mois":1000,"2 mois":2000,"3 mois":3000}},"numero":{"name":"NUMÉRO VIRTUEL ILLIMITÉ","price":4000},"cybersec":{"name":"FORMATION HACKING","price":3500},"boost":{"name":"BOOSTAGE RÉSEAUX SOCIAUX","options":{"1000 Abonnés":2000,"1000 Likes":1500,"1000 Vues":500}},"netflix":{"name":"APPLICATION NETFLIX CRACKER","price":2500},"formation-trading":{"name":"FORMATION TRADING COMPLET","price":8000},"vpn-formation":{"name":"FORMATION VPN ET VPS","price":35000},"iptv":{"name":"INSTALLATION IPTV ILLIMITÉ","price":4000},"formation-web":{"name":"FORMATION CRÉATION SITE WEB PRO","price":10000},"telegram":{"name":"TELEGRAM PREMIUM","options":{"1 Semaine":1500,"1 Mois":3500}},"adblock":{"name":"BLOQUEUR DE PUBLICITÉS","price":1000},"v2ray":{"name":"APPLICATION POUR AVOIR DES COMPTES VLESS, VMESS, ET TROJAN ILLIMITÉ","price":3500},"vpn-revendeur":{"name":"COMPTE REVENDEUR SLOWDNS","options":{"15 Utilisateurs":3500,"30 Utilisateurs":7000}},"vps-vierge":{"name":"VPS VIERGE","price":3500},"formation-vps-vpn":{"name":"FORMATION COMPLÈTE VPS ET CONFIGURATION VPN","price":8000},"outil-decryptage-vpn":{"name":"OUTIL DE DÉCRYPTAGE DES FICHIERS VPN","price":4000}});
+import { migrateAdmin, handleAdminCatalog, paymentCatalog } from './admin-catalog.js';
 const MAX_ASSISTANT_MESSAGES = 10;
 const MAX_ASSISTANT_MESSAGE_CHARS = 2000;
 const MAX_ASSISTANT_REQUESTS_PER_MINUTE = 12;
@@ -171,14 +171,15 @@ function positiveInt(value, min = 1, max = 5_000_000) {
   return n;
 }
 
-function resolvePurchaseItems(input) {
+async function resolvePurchaseItems(input, env) {
+  const {revision, catalog} = await paymentCatalog(env);
   if (!Array.isArray(input) || input.length < 1 || input.length > 20) return null;
   const canonicalItems = [];
   let total = 0;
 
   for (const raw of input) {
     const productId = cleanText(raw?.product_id, 80);
-    const product = PRODUCT_CATALOG[productId];
+    const product = catalog[productId];
     if (!product) return null;
 
     const optionLabel = cleanText(raw?.option_label, 80);
@@ -203,6 +204,7 @@ function resolvePurchaseItems(input) {
 
   return {
     amount: total,
+    revision,
     productName: canonicalItems.map((item) => item.name).join(" + "),
     items: canonicalItems,
   };
@@ -491,7 +493,7 @@ async function handlePaymentStart(request, env, auth) {
   if (gate.response) return gate.response;
   const body = await readJson(request);
   const paymentKind = body.payment_kind === "recharge" ? "recharge" : "purchase";
-  const purchase = paymentKind === "purchase" ? resolvePurchaseItems(body.items) : null;
+  const purchase = paymentKind === "purchase" ? await resolvePurchaseItems(body.items, env) : null;
   const amount = paymentKind === "recharge"
     ? positiveInt(body.amount, 1000, 5_000_000)
     : purchase?.amount || null;
@@ -499,6 +501,7 @@ async function handlePaymentStart(request, env, auth) {
     ? "Recharge solde RHAFF SERVICE"
     : purchase?.productName || "";
   if (!amount || !productName) return json({ error: "invalid_payment" }, 400);
+  if (purchase && (purchase.revision > 0 || body.amount !== undefined) && Number(body.amount) !== purchase.amount) return json({ error: "catalog_price_changed", message: "Tarif modifié. Actualisez le catalogue avant de payer." }, 409);
   if (!env.SASPAY_SECRET_KEY) return json({ error: "payment_not_configured" }, 503);
 
   const reference = `RHAFF-${Date.now()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
@@ -598,10 +601,11 @@ async function handlePayFromBalance(request, env, auth) {
   const gate = await requireSession(request, auth);
   if (gate.response) return gate.response;
   const body = await readJson(request);
-  const purchase = resolvePurchaseItems(body.items);
+  const purchase = await resolvePurchaseItems(body.items, env);
   const amount = purchase?.amount || null;
   const productName = purchase?.productName || "";
   if (!amount || !productName) return json({ error: "invalid_order" }, 400);
+  if ((purchase.revision > 0 || body.amount !== undefined) && Number(body.amount) !== purchase.amount) return json({ error: "catalog_price_changed", message: "Tarif modifié. Actualisez le catalogue avant de payer." }, 409);
   await ensureWallet(env, gate.session.user.id);
   const ref = `RHAFF-SOLDE-${Date.now()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
   try {
@@ -646,7 +650,7 @@ async function handleWithdrawal(request, env, auth) {
 async function handleReviews(request, env, auth) {
   if (request.method === "GET") {
     const rows = await env.DB.prepare(
-      "SELECT author,service,rating,comment,created_at FROM app_reviews ORDER BY created_at DESC LIMIT 30",
+      "SELECT author,service,rating,comment,created_at FROM app_reviews WHERE id NOT IN (SELECT review_id FROM app_hidden_reviews) ORDER BY created_at DESC LIMIT 30",
     ).all();
     return json({ reviews: rows.results || [] });
   }
@@ -711,6 +715,7 @@ async function handleProductImages(request, env, auth, url) {
   const gate = await requireSession(request, auth);
   if (gate.response) return gate.response;
   if (!gate.session.user.emailVerified || !isAdminEmail(env, gate.session.user.email)) return json({ error: "forbidden" }, 403);
+  if (![SITE_URL,"https://www.rhaffservice.com"].includes(request.headers.get("Origin"))) return json({ error: "origin_not_allowed" }, 403);
   if (!env.PRODUCT_IMAGES) return json({ error: "storage_not_configured" }, 503);
   const match = url.pathname.match(/^\/api\/app\/product-images\/([a-z0-9-]{1,80})$/i);
   if (!match) return json({ error: "not_found" }, 404);
@@ -801,11 +806,13 @@ export async function migrateAppSchema(env) {
   for (const statement of splitAppSchema(APP_SCHEMA)) {
     await env.DB.prepare(statement).run();
   }
+  await migrateAdmin(env);
 }
 
 export async function handleAppRequest(request, env, auth) {
   const url = new URL(request.url);
   try {
+    if (url.pathname === "/api/app/catalog" || url.pathname.startsWith("/api/app/admin/")) return await handleAdminCatalog(request, env, auth, url);
     if (url.pathname.startsWith("/media/")) return await handleMedia(request, env, url);
     if (url.pathname === "/api/webhooks/saspay" && request.method === "POST") return await handleWebhook(request, env);
     if (url.pathname === "/api/payments/start" && request.method === "POST") return await handlePaymentStart(request, env, auth);
