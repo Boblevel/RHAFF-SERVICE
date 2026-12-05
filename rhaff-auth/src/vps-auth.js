@@ -4,6 +4,7 @@ import { getMigrations } from "better-auth/db/migration";
 import bcrypt from "bcryptjs";
 const waitUntil = (promise) => Promise.resolve(promise).catch(() => console.error("Background task failed"));
 import { handleAppRequest, migrateAppSchema } from "./app.js";
+import { accountRestricted, captureLogin, signal } from "./admin-operations.js";
 
 const AUTH_BASE_URL = "https://auth.rhaffservice.com";
 const SITE_ORIGINS = new Set([
@@ -197,6 +198,11 @@ function createAuth(env) {
     account: {
       encryptOAuthTokens: true,
     },
+    databaseHooks: {
+      session: { create: { before: async (session) => {
+        if (accountRestricted(env, session.userId)) { signal(env, session.userId, 'blocked_login'); return false; }
+      } } },
+    },
     session: {
       expiresIn: 60 * 60 * 24 * 30,
       updateAge: 60 * 60 * 24,
@@ -338,7 +344,9 @@ export default {
 
     try {
       const auth = getAuth(env);
+      const loginCopy = request.method === 'POST' && url.pathname === '/api/auth/sign-in/email' ? request.clone() : null;
       const response = await auth.handler(request);
+      if (loginCopy) await captureLogin(env, loginCopy, response);
       return addCors(response, origin);
     } catch (error) {
       console.error("Auth request failed", error instanceof Error ? error.message : error);

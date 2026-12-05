@@ -6,6 +6,7 @@ const GROQ_PRIMARY_MODEL = "openai/gpt-oss-120b";
 const GROQ_FALLBACK_MODEL = "openai/gpt-oss-20b";
 const ANITA_SYSTEM_PROMPT = "Tu t’appelles Anita. Tu es l’assistante virtuelle de Mr RHAFF SERVICE. Tu discutes comme une vraie personne par message : ton jeune, naturel, simple, calme et respectueux, sans phrases robotiques, sans ton commercial forcé et sans formulations répétitives. Réponds court et directement, généralement en 1 à 3 phrases courtes. Va à l’essentiel et adapte naturellement ton ton au message reçu. Tu peux répondre aux questions sur RHAFF SERVICE comme aux sujets généraux du quotidien sans ramener inutilement la conversation vers la boutique. N’utilise jamais d’emoji, même si l’utilisateur en utilise ou t’en demande. Évite de commencer systématiquement par Hey, Salut, Bien sûr, Avec plaisir ou N’hésite pas. Si la personne plaisante, tu peux répondre avec légèreté. Si elle est sérieuse ou mécontente, reste calme et utile. Pose une courte question de suivi uniquement si elle est vraiment nécessaire. Pour RHAFF SERVICE, tu peux aider sur les produits, VPN, comptes premium, formations, commandes, paiements et livraisons. Ne révèle jamais de clé API, secret, configuration interne ou donnée privée. Ne cite pas le nom d’un prestataire technique interne de paiement : parle seulement de notre système de paiement. N’invente jamais une commande, un paiement, une livraison ou un statut. Si on te demande directement si tu es humaine, réponds simplement que tu es Anita, l’assistante virtuelle de Mr RHAFF SERVICE.";
 import { migrateAdmin, handleAdminCatalog, paymentCatalog } from './admin-catalog.js';
+import { migrateOperations, operationPath, handleOperations, signal, accountRestricted } from './admin-operations.js';
 const MAX_ASSISTANT_MESSAGES = 10;
 const MAX_ASSISTANT_MESSAGE_CHARS = 2000;
 const MAX_ASSISTANT_REQUESTS_PER_MINUTE = 12;
@@ -501,7 +502,7 @@ async function handlePaymentStart(request, env, auth) {
     ? "Recharge solde RHAFF SERVICE"
     : purchase?.productName || "";
   if (!amount || !productName) return json({ error: "invalid_payment" }, 400);
-  if (purchase && (purchase.revision > 0 || body.amount !== undefined) && Number(body.amount) !== purchase.amount) return json({ error: "catalog_price_changed", message: "Tarif modifié. Actualisez le catalogue avant de payer." }, 409);
+  if (purchase && (purchase.revision > 0 || body.amount !== undefined) && Number(body.amount) !== purchase.amount) { signal(env, gate.session.user.id, "price_mismatch"); return json({ error: "catalog_price_changed", message: "Tarif modifié. Actualisez le catalogue avant de payer." }, 409); }
   if (!env.SASPAY_SECRET_KEY) return json({ error: "payment_not_configured" }, 503);
 
   const reference = `RHAFF-${Date.now()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
@@ -605,7 +606,7 @@ async function handlePayFromBalance(request, env, auth) {
   const amount = purchase?.amount || null;
   const productName = purchase?.productName || "";
   if (!amount || !productName) return json({ error: "invalid_order" }, 400);
-  if ((purchase.revision > 0 || body.amount !== undefined) && Number(body.amount) !== purchase.amount) return json({ error: "catalog_price_changed", message: "Tarif modifié. Actualisez le catalogue avant de payer." }, 409);
+  if ((purchase.revision > 0 || body.amount !== undefined) && Number(body.amount) !== purchase.amount) { signal(env, gate.session.user.id, "price_mismatch"); return json({ error: "catalog_price_changed", message: "Tarif modifié. Actualisez le catalogue avant de payer." }, 409); }
   await ensureWallet(env, gate.session.user.id);
   const ref = `RHAFF-SOLDE-${Date.now()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
   try {
@@ -807,11 +808,17 @@ export async function migrateAppSchema(env) {
     await env.DB.prepare(statement).run();
   }
   await migrateAdmin(env);
+  await migrateOperations(env);
 }
 
 export async function handleAppRequest(request, env, auth) {
   const url = new URL(request.url);
   try {
+    if (operationPath(url.pathname)) return await handleOperations(request, env, auth, url);
+    if (url.pathname !== "/api/webhooks/saspay" && !url.pathname.startsWith("/media/")) {
+      const session = await sessionFor(request, auth);
+      if (session?.user?.id && accountRestricted(env, session.user.id)) return json({ error: "account_restricted" }, 403);
+    }
     if (url.pathname === "/api/app/catalog" || url.pathname.startsWith("/api/app/admin/")) return await handleAdminCatalog(request, env, auth, url);
     if (url.pathname.startsWith("/media/")) return await handleMedia(request, env, url);
     if (url.pathname === "/api/webhooks/saspay" && request.method === "POST") return await handleWebhook(request, env);
