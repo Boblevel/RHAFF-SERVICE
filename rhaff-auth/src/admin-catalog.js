@@ -18,7 +18,10 @@ export async function migrateAdmin(env) {
     'CREATE TABLE IF NOT EXISTS app_admin_audit (id INTEGER PRIMARY KEY AUTOINCREMENT, actor_id TEXT NOT NULL, action TEXT NOT NULL, target TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)',
     'CREATE TABLE IF NOT EXISTS app_hidden_reviews (review_id INTEGER PRIMARY KEY)',
     'CREATE TABLE IF NOT EXISTS app_v4_settings(key TEXT PRIMARY KEY,value TEXT NOT NULL)',
-    'CREATE TABLE IF NOT EXISTS app_v4_deleted(user_id TEXT PRIMARY KEY,deleted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)'
+    'CREATE TABLE IF NOT EXISTS app_v4_deleted(user_id TEXT PRIMARY KEY,deleted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)',
+    'CREATE TABLE IF NOT EXISTS app_v7_hidden_orders(order_id INTEGER PRIMARY KEY)',
+    "CREATE TABLE IF NOT EXISTS app_v7_tickets(user_id TEXT PRIMARY KEY,state TEXT NOT NULL CHECK(state IN ('human','bot')),revision INTEGER NOT NULL DEFAULT 0)",
+    'CREATE TABLE IF NOT EXISTS app_v7_agent_messages(message_id INTEGER PRIMARY KEY)'
   ]) await env.DB.prepare(sql).run();
 }
 
@@ -75,14 +78,15 @@ async function body(request){const raw=await request.text();if(raw.length>300000
 const TABLES={
   users:'SELECT u.id,u.name,u.email,u.emailVerified,u.createdAt,COALESCE(w.balance,0) balance FROM "user" u LEFT JOIN app_wallets w ON w.user_id=u.id WHERE NOT EXISTS(SELECT 1 FROM app_v4_deleted d WHERE d.user_id=u.id) ORDER BY u.createdAt DESC,u.id',
   orders:'SELECT o.id,o.ref,o.user_id,o.product_name,o.amount,o.status,COALESCE(p.provider,o.payment_source) payment_source,o.created_at FROM app_orders o LEFT JOIN app_payments p ON p.reference=o.ref ORDER BY o.id DESC',
-  payments:'SELECT reference,user_id,product_name,amount,payment_kind,provider,status,created_at,finalized_at FROM app_payments WHERE status IN (\'creating\',\'pending\') OR rowid>COALESCE((SELECT CAST(value AS INTEGER) FROM app_v4_settings WHERE key=\'payments_floor\'),0) ORDER BY created_at DESC,reference',
+  payments:'SELECT reference,user_id,product_name,amount,payment_kind,provider,status,created_at,finalized_at FROM app_payments WHERE rowid>COALESCE((SELECT CAST(value AS INTEGER) FROM app_v4_settings WHERE key=\'payments_floor\'),0) ORDER BY created_at DESC,reference',
   withdrawals:'SELECT id,user_id,amount,status,created_at FROM app_withdrawals ORDER BY id DESC',
   reviews:'SELECT r.id,r.author,r.service,r.rating,r.comment,r.created_at,CASE WHEN h.review_id IS NULL THEN 0 ELSE 1 END hidden FROM app_reviews r LEFT JOIN app_hidden_reviews h ON h.review_id=r.id ORDER BY r.id DESC',
   support:'SELECT id,user_id,role,content,created_at FROM app_support_messages ORDER BY id DESC',
   audit:'SELECT actor_id,action,target,created_at FROM app_admin_audit WHERE id>COALESCE((SELECT CAST(value AS INTEGER) FROM app_v4_settings WHERE key=\'audit_floor\'),0) UNION ALL SELECT actor_id,\'catalog_update\',CAST(revision AS TEXT),created_at FROM app_catalog_versions WHERE revision>COALESCE((SELECT CAST(value AS INTEGER) FROM app_v4_settings WHERE key=\'catalog_floor\'),0) ORDER BY created_at DESC'
 };
 async function dashboard(env){
-  const queries={users:'SELECT COUNT(*) n FROM "user" WHERE id NOT IN (SELECT user_id FROM app_v4_deleted)',orders:'SELECT COUNT(*) n FROM app_orders',sales:'SELECT COALESCE(SUM(amount),0) n FROM app_orders WHERE status IN (\'paid\',\'delivered\')',paidOrders:'SELECT COUNT(*) n FROM app_orders WHERE status=\'paid\'',pendingPayments:'SELECT COUNT(*) n FROM app_payments WHERE status IN (\'creating\',\'pending\')',wallets:'SELECT COALESCE(SUM(balance),0) n FROM app_wallets',withdrawals:'SELECT COUNT(*) n FROM app_withdrawals WHERE status=\'requested\'',visits:'SELECT COUNT(*) n FROM app_visits WHERE created_at>=datetime(\'now\',\'-30 days\')'};
+  const queries={users:'SELECT COUNT(*) n FROM "user" WHERE id NOT IN (SELECT user_id FROM app_v4_deleted)',orders:'SELECT COUNT(*) n FROM app_orders',sales:'SELECT COALESCE(SUM(amount),0) n FROM app_orders WHERE status IN (\'paid\',\'delivered\')',paidOrders:'SELECT COUNT(*) n FROM app_orders WHERE status=\'paid\'',pendingPayments:"SELECT COUNT(*) n FROM app_payments WHERE status IN ('creating','pending') AND rowid>COALESCE((SELECT CAST(value AS INTEGER) FROM app_v4_settings WHERE key='payments_floor'),0)",wallets:'SELECT COALESCE(SUM(balance),0) n FROM app_wallets',withdrawals:'SELECT COUNT(*) n FROM app_withdrawals WHERE status=\'requested\'',visits:'SELECT COUNT(*) n FROM app_visits WHERE created_at>=datetime(\'now\',\'-30 days\')'};
+  queries.openTickets="SELECT COUNT(*) n FROM app_v7_tickets t JOIN \"user\" u ON u.id=t.user_id WHERE t.state='human' AND NOT EXISTS(SELECT 1 FROM app_v4_deleted d WHERE d.user_id=t.user_id)";
   queries.newReviews="SELECT COUNT(*) n FROM app_reviews WHERE id>COALESCE((SELECT CAST(value AS INTEGER) FROM app_v4_settings WHERE key='reviews_seen'),0)";
   queries.reviewMax='SELECT COALESCE(MAX(id),0) n FROM app_reviews';
   const result={};for(const [key,sql] of Object.entries(queries))result[key]=Number((await env.DB.prepare(sql).first()).n);
@@ -118,6 +122,15 @@ export async function handleAdminCatalog(request,env,auth,url){
   const m=path.match(/^\/api\/app\/admin\/([a-z]+)$/);
   if(m&&method==='GET'&&Object.hasOwn(TABLES,m[1])){
     const page=Number(url.searchParams.get('page')||0);if(!Number.isSafeInteger(page)||page<0||page>100000)return fail('invalid_page');
+    if(m[1]==='orders'){
+      const q=String(url.searchParams.get('q')||'').trim().slice(0,160), archived=url.searchParams.get('archived')==='1';
+      const sql=`SELECT o.id,o.ref,o.user_id,o.product_name,o.amount,o.status,COALESCE(p.provider,o.payment_source) payment_source,o.created_at,CASE WHEN d.user_id IS NOT NULL THEN 'Compte supprimé' ELSE COALESCE(u.name,'Client inconnu') END client_name FROM app_orders o LEFT JOIN app_payments p ON p.reference=o.ref LEFT JOIN "user" u ON u.id=o.user_id LEFT JOIN app_v4_deleted d ON d.user_id=o.user_id LEFT JOIN app_v7_hidden_orders h ON h.order_id=o.id WHERE o.status IN ('paid','delivered') AND ${archived?'h.order_id IS NOT NULL':'h.order_id IS NULL'} AND (?='' OR instr(lower(o.ref),lower(?))>0 OR instr(lower(o.product_name),lower(?))>0 OR (d.user_id IS NULL AND (instr(lower(COALESCE(u.name,'')),lower(?))>0 OR instr(lower(COALESCE(u.email,'')),lower(?))>0))) ORDER BY o.id DESC LIMIT 7 OFFSET ?`;
+      const rows=(await env.DB.prepare(sql).bind(q,q,q,q,q,page*6).all()).results||[];return ok({rows:rows.slice(0,6),more:rows.length>6,page});
+    }
+    if(m[1]==='audit'){
+      const sql=`SELECT 'action' kind,a.id,a.actor_id,COALESCE(u.name,'Administrateur') actor_name,a.action,a.target,a.created_at FROM app_admin_audit a LEFT JOIN "user" u ON u.id=a.actor_id WHERE a.id>COALESCE((SELECT CAST(value AS INTEGER) FROM app_v4_settings WHERE key='audit_floor'),0) UNION ALL SELECT 'catalog' kind,c.revision id,c.actor_id,COALESCE(u.name,'Administrateur') actor_name,'catalog_update' action,CAST(c.revision AS TEXT) target,c.created_at FROM app_catalog_versions c LEFT JOIN "user" u ON u.id=c.actor_id WHERE c.revision>COALESCE((SELECT CAST(value AS INTEGER) FROM app_v4_settings WHERE key='catalog_floor'),0) ORDER BY created_at DESC,id DESC,kind LIMIT 51 OFFSET ?`;
+      const rows=(await env.DB.prepare(sql).bind(page*50).all()).results||[];return ok({rows:rows.slice(0,50),more:rows.length>50,page});
+    }
     const rows=(await env.DB.prepare(TABLES[m[1]]+' LIMIT ? OFFSET ?').bind(51,page*50).all()).results||[];return ok({rows:rows.slice(0,50),more:rows.length>50,page});
   }
   if(path==='/api/app/admin/order-deliver'&&method==='POST'){

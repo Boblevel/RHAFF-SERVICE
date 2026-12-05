@@ -690,24 +690,35 @@ async function handleReviews(request, env, auth) {
 }
 
 async function handleSupport(request, env, auth) {
-  const gate = await requireSession(request, auth);
-  if (gate.response) return gate.response;
-  if (request.method === "GET") {
-    const rows = await env.DB.prepare(
-      `SELECT role,content,created_at FROM app_support_messages
-       WHERE user_id=? ORDER BY created_at ASC LIMIT 40`,
-    ).bind(gate.session.user.id).all();
-    return json({ messages: rows.results || [] });
-  }
-  if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
-  const body = await readJson(request);
-  const role = body.role === "assistant" ? "assistant" : "user";
-  const content = cleanText(body.content, 4000);
-  if (!content) return json({ error: "empty_message" }, 400);
-  await env.DB.prepare(
-    "INSERT INTO app_support_messages(user_id,role,content) VALUES(?,?,?)",
-  ).bind(gate.session.user.id, role, content).run();
-  return json({ success: true }, 201);
+  const gate=await requireSession(request,auth);if(gate.response)return gate.response;
+  const id=gate.session.user.id,db=env.AUTH_DB;
+  const state=()=>db.prepare('SELECT state,revision FROM app_v7_tickets WHERE user_id=?').get(id)||{state:'bot',revision:0};
+  const messages=(before=Number.MAX_SAFE_INTEGER)=>db.prepare(`SELECT m.id,m.role,m.content,m.created_at,CASE WHEN a.message_id IS NOT NULL THEN 'agent' ELSE 'bot' END source FROM app_support_messages m LEFT JOIN app_v7_agent_messages a ON a.message_id=m.id WHERE m.user_id=? AND m.id<? ORDER BY m.id DESC LIMIT 101`).all(id,before);
+  if(request.method==='GET'){const before=Number(new URL(request.url).searchParams.get('before')||Number.MAX_SAFE_INTEGER);if(!Number.isSafeInteger(before)||before<1)return json({error:'invalid_page'},400);const rows=messages(before);return json({messages:rows.slice(0,100).reverse(),more:rows.length>100,state:state().state});}
+  if(request.method!=='POST')return json({error:'method_not_allowed'},405);
+  if(!['https://rhaffservice.com','https://www.rhaffservice.com'].includes(request.headers.get('Origin')))return json({error:'origin_not_allowed'},403);
+  const body=await readJson(request);if(body.role!=='user')return json({error:'invalid_role'},400);
+  const content=cleanText(body.content,4000);if(!content)return json({error:'empty_message'},400);
+  if(!(await allowAssistantRequest(request,env)))return json({error:'rate_limited'},429);
+  if(accountRestricted(env,id))return json({error:'account_restricted'},403);
+  const normalized=content.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const wantsAgent=body.requestAgent===true||/(?:parler|contacter|joindre|appeler|avoir|besoin|veux|souhaite|demande|transf[eé]r)[\s\S]{0,65}\b(?:agent|humain|assistant(?: humain)?|conseiller|operateur|personne|responsable|administrateur)\b/.test(normalized)||/^(?:agent|humain|conseiller|assistant(?: humain)?)[.!? ]*$/.test(normalized);
+  let messageId,revision,mode;
+  db.exec('BEGIN IMMEDIATE');try{
+    messageId=Number(db.prepare("INSERT INTO app_support_messages(user_id,role,content) VALUES(?,'user',?)").run(id,content).lastInsertRowid);
+    if(wantsAgent&&state().state!=='human'){
+      db.prepare("INSERT INTO app_v7_tickets(user_id,state,revision) VALUES(?,'human',1) ON CONFLICT(user_id) DO UPDATE SET state='human',revision=revision+1").run(id);
+      db.prepare("INSERT INTO app_support_messages(user_id,role,content) VALUES(?,'assistant',?)").run(id,'Votre demande a été transmise à un agent RHAFF. Vous recevrez sa réponse ici.');
+    }
+    const current=state();revision=current.revision;mode=current.state;db.exec('COMMIT');
+  }catch(e){db.exec('ROLLBACK');throw e;}
+  if(mode==='human')return json({success:true,state:'human'},201);
+  // The server is the only writer of bot messages. Use the stored conversation, not client-supplied roles.
+  const history=normalizeAssistantMessages(messages().slice(0,10).reverse());let reply;
+  try{const payload=[{role:'system',content:ANITA_SYSTEM_PROMPT},...history];try{reply=await callGroq(env,env.GROQ_PRIMARY_MODEL||GROQ_PRIMARY_MODEL,payload);}catch{reply=await callGroq(env,env.GROQ_FALLBACK_MODEL||GROQ_FALLBACK_MODEL,payload);}reply=stripAssistantEmoji(String(reply||'').replace(/lomopay/gi,'notre système de paiement'))||'Peux-tu préciser un peu ?';}catch{reply='Anita est momentanément indisponible. Vous pouvez réessayer ou demander un agent.';}
+  // No stale AI reply after a takeover, a close, account restriction, a reset or a newer message.
+  db.exec('BEGIN IMMEDIATE');try{const current=state(),last=db.prepare('SELECT MAX(id) id FROM app_support_messages WHERE user_id=?').get(id)?.id;if(current.state==='bot'&&current.revision===revision&&last===messageId&&!accountRestricted(env,id)&&db.prepare('SELECT 1 FROM "user" WHERE id=?').get(id))db.prepare("INSERT INTO app_support_messages(user_id,role,content) VALUES(?,'assistant',?)").run(id,reply.slice(0,4000));db.exec('COMMIT');}catch(e){db.exec('ROLLBACK');throw e;}
+  return json({success:true,state:state().state},201);
 }
 
 async function handleVisit(request, env) {
