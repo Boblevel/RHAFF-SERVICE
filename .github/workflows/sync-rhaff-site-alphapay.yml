@@ -1,0 +1,62 @@
+name: Sync RHAFF Site AlphaPay
+run-name: AlphaPay site ${{ inputs.ticket }}
+on:
+  workflow_dispatch:
+    inputs:
+      ticket:
+        description: Identifier for encrypted handoff
+        required: true
+        type: string
+permissions: {}
+concurrency:
+  group: rhaff-site-alphapay-sync
+  cancel-in-progress: false
+jobs:
+  encrypt:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Encrypt existing AlphaPay secrets for the pinned site VPS
+        shell: bash
+        env:
+          ALPHAPAY_SECRET_KEY: ${{ secrets.ALPHAPAY_SECRET_KEY }}
+          ALPHAPAY_WEBHOOK_SECRET: ${{ secrets.ALPHAPAY_WEBHOOK_SECRET }}
+        run: |
+          set -euo pipefail
+          umask 077
+          cat > recipient.crt <<'CERT'
+          -----BEGIN CERTIFICATE-----
+          MIIEKzCCApOgAwIBAgIUC+wPlw/n1/wRRSdQI3AZ7Ua8v7AwDQYJKoZIhvcNAQEL
+          BQAwJTEjMCEGA1UEAwwaUkhBRkYtc2l0ZS1hbHBoYS1yZWNpcGllbnQwHhcNMjYx
+          MjA1MTQyNjE1WhcNMzYxMjAyMTQyNjE1WjAlMSMwIQYDVQQDDBpSSEFGRi1zaXRl
+          LWFscGhhLXJlY2lwaWVudDCCAaIwDQYJKoZIhvcNAQEBBQADggGPADCCAYoCggGB
+          AMf52AztaHwPCzLG9I2mA7L1ET00sO1+aWTvWNq2+mGNGWDmLm/wXUTmCO1p1E+R
+          dsdB0sOtu4XE4b0arRAXFOu6HoDB8zfk1/VFwobVR/hNOKU4x3Vza20v0ZdQ9JhW
+          AvXhLztV9l9YtUr8nEVDddq+rP2aynUAK9CnkHU+AXn08yrLJJwfJ1OK2sRPIjMo
+          sfj182f29Ubpr2bW4UZZ6tpnVxBM/sypnq6SnyPrAIYYl/ym6m+2Bgg+ayc6kCTq
+          zTlvCiZ/5L5Y9P3NbgXHmKnzxB/8ewgbw0OwCjz+pPycNi0sLxZ15iXL0RQb49w6
+          YcgMd5PBF4W5gtZwD4xGzMW1pRzpOpKIM7QHXOGMNpZEtqbzglg2IVkVx51kvQeE
+          xEPBuQVtut7q6IoPLmGlLc/8cPH314n8HrLsCZ0QObXSYK5ODuc0NGJFY5VFS3WA
+          uWS8/Zgdm/4DgBkohLVIvpT6qJ1vyz/GMHgy+ORhkanHxZh1HMYB4Ul6pCRFyRQh
+          eQIDAQABo1MwUTAdBgNVHQ4EFgQUjejOTK6OBsZyCUhYJzP1DJ4+GqswHwYDVR0j
+          BBgwFoAUjejOTK6OBsZyCUhYJzP1DJ4+GqswDwYDVR0TAQH/BAUwAwEB/zANBgkq
+          hkiG9w0BAQsFAAOCAYEAIncOtXPHCZlzu/pfVmF+iR7HFVFbtO+7eoujO8Oam+DD
+          ipt177N6mWumINmDv3WtfiFnoFPF1PdOKGs2LHe6r4zPVtsC6PZ5s9zqQHeG+dKA
+          uruILZwx4Y3UaByP5W51Fc6VHMpCF9ieGYHyEdK2oi0FMUGygpG3QA0lpxjuuQ8J
+          /jKb7y1dqXRCuNPUd8RP3JgpIgrEIA+WcB5FfRJdV7LJQY3dn/FLjnolPVX8QeTJ
+          /wENJODqEPoVxlrGgGeLlWIPaoz7Dv8fy/9Uji1ZdQdA1khuQe+ierkiXnZqNGJP
+          evL0Cp20csVrTDdt8VtTGw0kIwdP7wQppVxePKV+4lsT3Qn7P0ldTAgm3nEMzmIj
+          OE3rod2UvfwnbQBEsGyqjODWIuCrR4Q9H9yts+umoBRmb1jOUjaBD2fM70Jog3HU
+          zCmod1A2TQSV9dZL7O0K7eQChP2y2pTc957EkaFJP0vHHoRzs7hu4leSFnncqjni
+          ePuZWTEqgE3TnYP2CPwF
+          -----END CERTIFICATE-----
+          CERT
+          python3 -c 'import os,json,re; k=os.environ["ALPHAPAY_SECRET_KEY"]; s=os.environ["ALPHAPAY_WEBHOOK_SECRET"]; assert re.fullmatch(r"sk_live_[A-Za-z0-9_-]{1,512}",k) and re.fullmatch(r"[0-9a-fA-F]{64}",s), "AlphaPay secrets absent or invalid"; print(json.dumps({"ALPHAPAY_SECRET_KEY":k,"ALPHAPAY_WEBHOOK_SECRET":s}))' | openssl cms -encrypt -binary -aes256 -outform DER -out envelope.der recipient.crt
+          test -s envelope.der
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rhaff-alpha-envelope
+          path: envelope.der
+          retention-days: 1
+          if-no-files-found: error
