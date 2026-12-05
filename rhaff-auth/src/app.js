@@ -694,7 +694,7 @@ async function handleSupport(request, env, auth) {
   const id=gate.session.user.id,db=env.AUTH_DB;
   const state=()=>db.prepare('SELECT state,revision FROM app_v7_tickets WHERE user_id=?').get(id)||{state:'bot',revision:0};
   const messages=(before=Number.MAX_SAFE_INTEGER)=>db.prepare(`SELECT m.id,m.role,m.content,m.created_at,CASE WHEN a.message_id IS NOT NULL THEN 'agent' ELSE 'bot' END source FROM app_support_messages m LEFT JOIN app_v7_agent_messages a ON a.message_id=m.id WHERE m.user_id=? AND m.id<? ORDER BY m.id DESC LIMIT 101`).all(id,before);
-  if(request.method==='GET'){const before=Number(new URL(request.url).searchParams.get('before')||Number.MAX_SAFE_INTEGER);if(!Number.isSafeInteger(before)||before<1)return json({error:'invalid_page'},400);const rows=messages(before);return json({messages:rows.slice(0,100).reverse(),more:rows.length>100,state:state().state});}
+  if(request.method==='GET'){const before=Number(new URL(request.url).searchParams.get('before')||Number.MAX_SAFE_INTEGER);if(!Number.isSafeInteger(before)||before<1)return json({error:'invalid_page'},400);const rows=messages(before);return json({messages:rows.slice(0,100).reverse(),more:rows.length>100,state:state().state,joined:state().state==='human'&&!!db.prepare('SELECT 1 FROM app_v8_joined WHERE user_id=?').get(id)});}
   if(request.method!=='POST')return json({error:'method_not_allowed'},405);
   if(!['https://rhaffservice.com','https://www.rhaffservice.com'].includes(request.headers.get('Origin')))return json({error:'origin_not_allowed'},403);
   const body=await readJson(request);if(body.role!=='user')return json({error:'invalid_role'},400);
@@ -707,8 +707,9 @@ async function handleSupport(request, env, auth) {
   db.exec('BEGIN IMMEDIATE');try{
     messageId=Number(db.prepare("INSERT INTO app_support_messages(user_id,role,content) VALUES(?,'user',?)").run(id,content).lastInsertRowid);
     if(wantsAgent&&state().state!=='human'){
+      db.prepare('DELETE FROM app_v8_joined WHERE user_id=?').run(id);
       db.prepare("INSERT INTO app_v7_tickets(user_id,state,revision) VALUES(?,'human',1) ON CONFLICT(user_id) DO UPDATE SET state='human',revision=revision+1").run(id);
-      db.prepare("INSERT INTO app_support_messages(user_id,role,content) VALUES(?,'assistant',?)").run(id,'Votre demande a été transmise à un agent RHAFF. Vous recevrez sa réponse ici.');
+      db.prepare("INSERT INTO app_support_messages(user_id,role,content) VALUES(?,'assistant',?)").run(id,'Votre demande a été transmise à notre assistance humaine. Vous recevrez sa réponse ici.');
     }
     const current=state();revision=current.revision;mode=current.state;db.exec('COMMIT');
   }catch(e){db.exec('ROLLBACK');throw e;}

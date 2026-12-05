@@ -21,7 +21,9 @@ export async function migrateAdmin(env) {
     'CREATE TABLE IF NOT EXISTS app_v4_deleted(user_id TEXT PRIMARY KEY,deleted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)',
     'CREATE TABLE IF NOT EXISTS app_v7_hidden_orders(order_id INTEGER PRIMARY KEY)',
     "CREATE TABLE IF NOT EXISTS app_v7_tickets(user_id TEXT PRIMARY KEY,state TEXT NOT NULL CHECK(state IN ('human','bot')),revision INTEGER NOT NULL DEFAULT 0)",
-    'CREATE TABLE IF NOT EXISTS app_v7_agent_messages(message_id INTEGER PRIMARY KEY)'
+    'CREATE TABLE IF NOT EXISTS app_v7_agent_messages(message_id INTEGER PRIMARY KEY)',
+    'CREATE TABLE IF NOT EXISTS app_v8_seen(scope TEXT NOT NULL,item TEXT NOT NULL,through_id INTEGER NOT NULL,PRIMARY KEY(scope,item))',
+    'CREATE TABLE IF NOT EXISTS app_v8_joined(user_id TEXT PRIMARY KEY)'
   ]) await env.DB.prepare(sql).run();
 }
 
@@ -88,6 +90,10 @@ async function dashboard(env){
   const queries={users:'SELECT COUNT(*) n FROM "user" WHERE id NOT IN (SELECT user_id FROM app_v4_deleted)',orders:'SELECT COUNT(*) n FROM app_orders',sales:'SELECT COALESCE(SUM(amount),0) n FROM app_orders WHERE status IN (\'paid\',\'delivered\')',paidOrders:'SELECT COUNT(*) n FROM app_orders WHERE status=\'paid\'',pendingPayments:"SELECT COUNT(*) n FROM app_payments WHERE status IN ('creating','pending') AND rowid>COALESCE((SELECT CAST(value AS INTEGER) FROM app_v4_settings WHERE key='payments_floor'),0)",wallets:'SELECT COALESCE(SUM(balance),0) n FROM app_wallets',withdrawals:'SELECT COUNT(*) n FROM app_withdrawals WHERE status=\'requested\'',visits:'SELECT COUNT(*) n FROM app_visits WHERE created_at>=datetime(\'now\',\'-30 days\')'};
   queries.openTickets="SELECT COUNT(*) n FROM app_v7_tickets t JOIN \"user\" u ON u.id=t.user_id WHERE t.state='human' AND NOT EXISTS(SELECT 1 FROM app_v4_deleted d WHERE d.user_id=t.user_id)";
   queries.newReviews="SELECT COUNT(*) n FROM app_reviews WHERE id>COALESCE((SELECT CAST(value AS INTEGER) FROM app_v4_settings WHERE key='reviews_seen'),0)";
+  queries.unreadOrders="SELECT COUNT(*) n FROM app_orders o WHERE o.status IN ('paid','delivered') AND NOT EXISTS(SELECT 1 FROM app_v7_hidden_orders h WHERE h.order_id=o.id) AND NOT EXISTS(SELECT 1 FROM app_v8_seen s WHERE s.scope='orders' AND s.item=CAST(o.id AS TEXT))";
+  queries.unreadWithdrawals="SELECT COUNT(*) n FROM app_withdrawals w WHERE w.status='requested' AND NOT EXISTS(SELECT 1 FROM app_v8_seen s WHERE s.scope='withdrawals' AND s.item=CAST(w.id AS TEXT))";
+  queries.unreadReviews="SELECT COUNT(*) n FROM app_reviews r WHERE r.id>COALESCE((SELECT CAST(value AS INTEGER) FROM app_v4_settings WHERE key='reviews_seen'),0) AND NOT EXISTS(SELECT 1 FROM app_v8_seen s WHERE s.scope='reviews' AND s.item=CAST(r.id AS TEXT))";
+  queries.unreadSupport='SELECT COUNT(DISTINCT m.user_id) n FROM app_support_messages m JOIN "user" u ON u.id=m.user_id WHERE m.role=\'user\' AND NOT EXISTS(SELECT 1 FROM app_v4_deleted d WHERE d.user_id=m.user_id) AND m.id>COALESCE((SELECT s.through_id FROM app_v8_seen s WHERE s.scope=\'support\' AND s.item=m.user_id),0)';
   queries.reviewMax='SELECT COALESCE(MAX(id),0) n FROM app_reviews';
   const result={};for(const [key,sql] of Object.entries(queries))result[key]=Number((await env.DB.prepare(sql).first()).n);
   const c=await loadCatalog(env);result.products=c.products.length;result.archived=c.entries.length-c.products.length;result.revision=c.revision;
@@ -124,7 +130,7 @@ export async function handleAdminCatalog(request,env,auth,url){
     const page=Number(url.searchParams.get('page')||0);if(!Number.isSafeInteger(page)||page<0||page>100000)return fail('invalid_page');
     if(m[1]==='orders'){
       const q=String(url.searchParams.get('q')||'').trim().slice(0,160), archived=url.searchParams.get('archived')==='1';
-      const sql=`SELECT o.id,o.ref,o.user_id,o.product_name,o.amount,o.status,COALESCE(p.provider,o.payment_source) payment_source,o.created_at,CASE WHEN d.user_id IS NOT NULL THEN 'Compte supprimé' ELSE COALESCE(u.name,'Client inconnu') END client_name FROM app_orders o LEFT JOIN app_payments p ON p.reference=o.ref LEFT JOIN "user" u ON u.id=o.user_id LEFT JOIN app_v4_deleted d ON d.user_id=o.user_id LEFT JOIN app_v7_hidden_orders h ON h.order_id=o.id WHERE o.status IN ('paid','delivered') AND ${archived?'h.order_id IS NOT NULL':'h.order_id IS NULL'} AND (?='' OR instr(lower(o.ref),lower(?))>0 OR instr(lower(o.product_name),lower(?))>0 OR (d.user_id IS NULL AND (instr(lower(COALESCE(u.name,'')),lower(?))>0 OR instr(lower(COALESCE(u.email,'')),lower(?))>0))) ORDER BY o.id DESC LIMIT 7 OFFSET ?`;
+      const sql=`SELECT o.id,o.ref,o.user_id,o.product_name,o.amount,o.status,COALESCE(p.provider,o.payment_source) payment_source,o.created_at,CASE WHEN d.user_id IS NOT NULL THEN 'Compte supprimé' ELSE COALESCE(u.name,'Client inconnu') END client_name,EXISTS(SELECT 1 FROM app_v8_seen s WHERE s.scope='orders' AND s.item=CAST(o.id AS TEXT)) seen FROM app_orders o LEFT JOIN app_payments p ON p.reference=o.ref LEFT JOIN "user" u ON u.id=o.user_id LEFT JOIN app_v4_deleted d ON d.user_id=o.user_id LEFT JOIN app_v7_hidden_orders h ON h.order_id=o.id WHERE o.status IN ('paid','delivered') AND ${archived?'h.order_id IS NOT NULL':'h.order_id IS NULL'} AND (?='' OR instr(lower(o.ref),lower(?))>0 OR instr(lower(o.product_name),lower(?))>0 OR (d.user_id IS NULL AND (instr(lower(COALESCE(u.name,'')),lower(?))>0 OR instr(lower(COALESCE(u.email,'')),lower(?))>0))) ORDER BY o.id DESC LIMIT 7 OFFSET ?`;
       const rows=(await env.DB.prepare(sql).bind(q,q,q,q,q,page*6).all()).results||[];return ok({rows:rows.slice(0,6),more:rows.length>6,page});
     }
     if(m[1]==='audit'){
