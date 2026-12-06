@@ -25,6 +25,12 @@ export async function migrateAdmin(env) {
     'CREATE TABLE IF NOT EXISTS app_v8_seen(scope TEXT NOT NULL,item TEXT NOT NULL,through_id INTEGER NOT NULL,PRIMARY KEY(scope,item))',
     'CREATE TABLE IF NOT EXISTS app_v8_joined(user_id TEXT PRIMARY KEY)'
   ]) await env.DB.prepare(sql).run();
+  if(env.AUTH_DB){const db=env.AUTH_DB;db.exec('BEGIN IMMEDIATE');try{
+    if(!db.prepare("SELECT 1 FROM app_v4_settings WHERE key='catalog_v12_options'").get()){
+      const row=db.prepare('SELECT revision,changes_json FROM app_catalog_versions ORDER BY revision DESC LIMIT 1').get();
+      if(row){const changes=JSON.parse(row.changes_json),e=changes.find(p=>p.id==='ia-tools-pro'&&p.kind==='quote');if(e){const before=JSON.stringify(e);const added=["Suno Pro", "Gamma Pro", "Perplexity AI Pro", "Google AI Pro", "Crunchyroll", "Spotify Premium"];for(const label of added)if(!e.options.some(o=>o.label===label))e.options.push({label});if(e.options.length>30)throw Error('V12 : le catalogue sur devis dépasse 30 options');if(JSON.stringify(e)!==before)db.prepare('INSERT INTO app_catalog_versions(revision,changes_json,actor_id) VALUES(?,?,?)').run(row.revision+1,JSON.stringify(changes),'migration-v12');}}
+      db.prepare("INSERT INTO app_v4_settings(key,value) VALUES('catalog_v12_options','1')").run();
+    }db.exec('COMMIT');}catch(e){db.exec('ROLLBACK');throw e;}}
 }
 
 function normalize(raw,original) {

@@ -736,12 +736,51 @@ async function handleReviews(request, env, auth) {
   return json({ success: true }, 201);
 }
 
+
+function validSupportJpegV12(bytes){
+ if(bytes.length<16||bytes[0]!==255||bytes[1]!==216||bytes[bytes.length-2]!==255||bytes[bytes.length-1]!==217)return false;
+ let i=2,dimensions=false;while(i<bytes.length-2){if(bytes[i++]!==255)return false;while(bytes[i]===255)i++;const marker=bytes[i++];if(marker===217||marker===216||marker===0||i+2>bytes.length)return false;const n=bytes.readUInt16BE(i);if(n<2||i+n>bytes.length-2)return false;if([192,193,194].includes(marker)){if(n<8)return false;const h=bytes.readUInt16BE(i+3),w=bytes.readUInt16BE(i+5);if(!w||!h||w>1600||h>1600)return false;dimensions=true;}if(marker===218)return dimensions&&i+n<bytes.length-2;i+=n;}return false;
+}
+async function supportPhotoV12(request,env,auth){
+  const gate=await requireSession(request,auth);if(gate.response)return gate.response;
+  const user=gate.session.user,id=user.id,db=env.AUTH_DB;
+  if(accountRestricted(env,id))return json({error:'account_restricted'},403);
+  if(request.method==='GET'){
+    const mid=Number(new URL(request.url).searchParams.get('id'));if(!Number.isSafeInteger(mid)||mid<1)return json({error:'not_found'},404);
+    const admin=user.emailVerified&&String(env.ADMIN_EMAILS||'').split(',').map(x=>x.trim().toLowerCase()).includes(String(user.email||'').toLowerCase());
+    const row=db.prepare('SELECT p.data,m.user_id FROM app_v12_support_photos p JOIN app_support_messages m ON m.id=p.message_id WHERE p.message_id=? AND CAST(strftime(\'%s\',m.created_at) AS INTEGER)>?').get(mid,Math.floor(Date.now()/1000)-432000);
+    if(!row||(!admin&&row.user_id!==id))return json({error:'not_found'},404);
+    return new Response(row.data,{headers:{'Content-Type':'image/jpeg','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'same-site','Content-Security-Policy':"default-src 'none'; sandbox"}});
+  }
+  if(request.method!=='POST')return json({error:'method_not_allowed'},405);
+  if(!['https://rhaffservice.com','https://www.rhaffservice.com'].includes(request.headers.get('Origin')))return json({error:'origin_not_allowed'},403);
+  if(!(await allowAssistantRequest(request,env)))return json({error:'rate_limited'},429);
+  const body=await readJson(request,900100),raw=body.data;
+  if(typeof raw!=='string'||raw.length<16||raw.length>900000||!/^[A-Za-z0-9+/]+={0,2}$/.test(raw)||raw.length%4!==0)return json({error:'invalid_photo'},400);
+  const bytes=Buffer.from(raw,'base64');if(bytes.length>675000||bytes.length<16||bytes.toString('base64')!==raw||!validSupportJpegV12(bytes))return json({error:'invalid_photo'},400);
+  db.exec('BEGIN IMMEDIATE');try{
+    if(!db.prepare("SELECT 1 FROM app_v7_tickets t JOIN app_v8_joined j ON j.user_id=t.user_id WHERE t.user_id=? AND t.state='human'").get(id)||accountRestricted(env,id)){db.exec('ROLLBACK');return json({error:'ticket_not_joined'},409);}
+    const count=db.prepare('SELECT COUNT(*) n FROM app_v12_support_photos p JOIN app_support_messages m ON m.id=p.message_id WHERE m.user_id=?').get(id).n,total=db.prepare('SELECT COALESCE(SUM(length(data)),0) n FROM app_v12_support_photos').get().n;
+    if(count>=20||total+bytes.length>100*1024*1024){db.exec('ROLLBACK');return json({error:'photo_quota_reached'},429);}
+    const messageId=Number(db.prepare("INSERT INTO app_support_messages(user_id,role,content) VALUES(?,'user','Photo jointe')").run(id).lastInsertRowid);
+    db.prepare('INSERT INTO app_v12_support_photos(message_id,data) VALUES(?,?)').run(messageId,bytes);db.exec('COMMIT');return json({success:true,id:messageId},201);
+  }catch(e){db.exec('ROLLBACK');throw e;}
+}
+async function supportReadV12(request,env,auth){
+ const gate=await requireSession(request,auth);if(gate.response)return gate.response;
+ if(request.method!=='POST')return json({error:'method_not_allowed'},405);
+ if(!['https://rhaffservice.com','https://www.rhaffservice.com'].includes(request.headers.get('Origin')))return json({error:'origin_not_allowed'},403);
+ const id=gate.session.user.id,db=env.AUTH_DB,{through}=await readJson(request,1024);if(accountRestricted(env,id))return json({error:'account_restricted'},403);
+ if(!Number.isSafeInteger(through)||through<1||!db.prepare('SELECT 1 FROM app_support_messages WHERE user_id=? AND id=?').get(id,through))return json({error:'invalid_read'},400);
+ db.prepare('INSERT INTO app_v12_support_read(user_id,through_id) VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET through_id=MAX(through_id,excluded.through_id)').run(id,through);return json({success:true});
+}
+
 async function handleSupport(request, env, auth) {
   const gate=await requireSession(request,auth);if(gate.response)return gate.response;
   const id=gate.session.user.id,db=env.AUTH_DB;
   const state=()=>db.prepare('SELECT state,revision FROM app_v7_tickets WHERE user_id=?').get(id)||{state:'bot',revision:0};
-  const messages=(before=Number.MAX_SAFE_INTEGER)=>db.prepare(`SELECT m.id,m.role,m.content,m.created_at,CASE WHEN a.message_id IS NOT NULL THEN 'agent' ELSE 'bot' END source FROM app_support_messages m LEFT JOIN app_v7_agent_messages a ON a.message_id=m.id WHERE m.user_id=? AND m.id<? ORDER BY m.id DESC LIMIT 101`).all(id,before);
-  if(request.method==='GET'){const before=Number(new URL(request.url).searchParams.get('before')||Number.MAX_SAFE_INTEGER);if(!Number.isSafeInteger(before)||before<1)return json({error:'invalid_page'},400);const rows=messages(before);return json({messages:rows.slice(0,100).reverse(),more:rows.length>100,state:state().state,joined:state().state==='human'&&!!db.prepare('SELECT 1 FROM app_v8_joined WHERE user_id=?').get(id),agent_typing:state().state==='human'&&!!db.prepare('SELECT 1 FROM app_v11_typing t JOIN app_v8_joined j ON j.user_id=t.user_id WHERE t.user_id=? AND t.expires>?').get(id,Date.now())});}
+  const messages=(before=Number.MAX_SAFE_INTEGER)=>db.prepare(`SELECT m.id,m.role,m.content,m.created_at,EXISTS(SELECT 1 FROM app_v12_support_photos p WHERE p.message_id=m.id) photo,CASE WHEN a.message_id IS NOT NULL THEN 'agent' ELSE 'bot' END source FROM app_support_messages m LEFT JOIN app_v7_agent_messages a ON a.message_id=m.id WHERE m.user_id=? AND m.id<? ORDER BY m.id DESC LIMIT 101`).all(id,before);
+  if(request.method==='GET'){const before=Number(new URL(request.url).searchParams.get('before')||Number.MAX_SAFE_INTEGER);if(!Number.isSafeInteger(before)||before<1)return json({error:'invalid_page'},400);const rows=messages(before);return json({messages:rows.slice(0,100).reverse(),unread_count:db.prepare("SELECT COUNT(*) n FROM app_support_messages WHERE user_id=? AND role='assistant' AND id>COALESCE((SELECT through_id FROM app_v12_support_read WHERE user_id=?),0)").get(id,id).n,more:rows.length>100,state:state().state,joined:state().state==='human'&&!!db.prepare('SELECT 1 FROM app_v8_joined WHERE user_id=?').get(id),agent_typing:state().state==='human'&&!!db.prepare('SELECT 1 FROM app_v11_typing t JOIN app_v8_joined j ON j.user_id=t.user_id WHERE t.user_id=? AND t.expires>?').get(id,Date.now())});}
   if(request.method!=='POST')return json({error:'method_not_allowed'},405);
   if(!['https://rhaffservice.com','https://www.rhaffservice.com'].includes(request.headers.get('Origin')))return json({error:'origin_not_allowed'},403);
   const body=await readJson(request);if(body.role!=='user')return json({error:'invalid_role'},400);
@@ -761,9 +800,11 @@ async function handleSupport(request, env, auth) {
     const current=state();revision=current.revision;mode=current.state;db.exec('COMMIT');
   }catch(e){db.exec('ROLLBACK');throw e;}
   if(mode==='human')return json({success:true,state:'human'},201);
+  const startedV12=Date.now();
   // The server is the only writer of bot messages. Use the stored conversation, not client-supplied roles.
   const history=normalizeAssistantMessages(messages().slice(0,10).reverse());let reply;
   try{const payload=[{role:'system',content:await anitaPromptV9(env,history)},...history];try{reply=await callGroq(env,env.GROQ_PRIMARY_MODEL||GROQ_PRIMARY_MODEL,payload);}catch{reply=await callGroq(env,env.GROQ_FALLBACK_MODEL||GROQ_FALLBACK_MODEL,payload);}reply=stripAssistantEmoji(String(reply||'').replace(/lomopay/gi,'notre système de paiement'))||'Peux-tu préciser un peu ?';}catch{reply='Anita est momentanément indisponible. Vous pouvez réessayer ou demander un agent.';}
+  await new Promise(resolve=>setTimeout(resolve,Math.max(0,4000-(Date.now()-startedV12))));
   // No stale AI reply after a takeover, a close, account restriction, a reset or a newer message.
   db.exec('BEGIN IMMEDIATE');try{const current=state(),last=db.prepare('SELECT MAX(id) id FROM app_support_messages WHERE user_id=?').get(id)?.id;if(current.state==='bot'&&current.revision===revision&&last===messageId&&!accountRestricted(env,id)&&db.prepare('SELECT 1 FROM "user" WHERE id=?').get(id)){
       if(reply.trim()===V9_ESCALATE){db.prepare('DELETE FROM app_v8_joined WHERE user_id=?').run(id);db.prepare("INSERT INTO app_v7_tickets(user_id,state,revision) VALUES(?,'human',1) ON CONFLICT(user_id) DO UPDATE SET state='human',revision=revision+1").run(id);reply=V9_WAIT;}
@@ -911,6 +952,8 @@ export async function handleAppRequest(request, env, auth) {
     if (url.pathname === "/api/app/withdrawals" && request.method === "POST") return await handleWithdrawal(request, env, auth);
     if (url.pathname === "/api/app/reviews") return await handleReviews(request, env, auth);
     if (url.pathname === "/api/app/assistant") return await handleAssistant(request, env);
+    if (url.pathname === "/api/app/support/photo") return await supportPhotoV12(request,env,auth);
+    if (url.pathname === "/api/app/support/read") return await supportReadV12(request,env,auth);
     if (url.pathname === "/api/app/support") return await handleSupport(request, env, auth);
     if (url.pathname === "/api/app/visits") return await handleVisit(request, env);
     if (url.pathname === "/api/app/product-images" || url.pathname.startsWith("/api/app/product-images/")) {

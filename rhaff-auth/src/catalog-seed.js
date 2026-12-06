@@ -544,8 +544,8 @@ export const BASE_PRODUCTS = [
     "name": "ABONNEMENT D'OUTILS ET DIVERS",
     "cat": "ia",
     "badge": "new",
-    "short": "Choisissez l'abonnement qui vous intéresse et contactez-nous directement.",
-    "desc": "Pack d'abonnements premium : Netflix, Claude Pro, ChatGPT Plus, SuperGrok, Canva Pro, Clé Windows 10 et Windows 11 à vie. Sélectionnez ce qui vous intéresse puis ajoutez au panier ou contactez-nous directement sur WhatsApp pour finaliser votre commande.",
+    "short": "Choisissez votre abonnement et demandez un devis via WhatsApp.",
+    "desc": "Abonnements IA, création, musique, streaming et licences Windows : choisissez vos outils et contactez-nous sur WhatsApp. Tarifs et disponibilités à confirmer.",
     "grad": "linear-gradient(135deg,#f953c6,#b91d73)",
     "tags": [
       "<i class=\"fa-solid fa-robot\"></i> Multi-abonnements",
@@ -559,7 +559,13 @@ export const BASE_PRODUCTS = [
       "SuperGrok",
       "Canva Pro",
       "Clé Windows 10",
-      "Clé Windows 11"
+      "Clé Windows 11",
+      "Suno Pro",
+      "Gamma Pro",
+      "Perplexity AI Pro",
+      "Google AI Pro",
+      "Crunchyroll",
+      "Spotify Premium"
     ]
   }
 ];
