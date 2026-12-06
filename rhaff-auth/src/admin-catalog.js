@@ -5,6 +5,7 @@ const CATEGORIES = new Set(['comptes','vpn','ia','formation','streaming','social
 const ID = /^[a-z0-9][a-z0-9-]{0,79}$/;
 const MAX = 200;
 const BASE = new Map(BASE_PRODUCTS.map(p => {if(p.id!== 'vpn-premium')return [p.id,p];const {vpnOptions,price,wa,...rest}=p;return [p.id,{...rest,free:true,directUrl:"https://apkpure.com/p/com.barkatunnel.app",short:"Téléchargez gratuitement Barka Tunnel. Les abonnements VPN restent payants.",desc:"Application Barka Tunnel pour Android. Téléchargement gratuit ; les abonnements VPN sont disponibles dans l’application.",tags:["Téléchargement Android","Abonnements disponibles dans l’application"]}];}));
+const FEATURE_ICONS_V13=new Set(["fa-box","fa-server","fa-network-wired","fa-gears","fa-bolt","fa-shield-halved","fa-shield-check","fa-graduation-cap","fa-user-shield","fa-wand-magic-sparkles","fa-film","fa-mobile-screen-button","fa-box-archive","fa-unlock","fa-infinity","fa-robot","fa-earth-africa","fa-cloud","fa-check","fa-star","fa-clock","fa-credit-card","fa-download","fa-headset","fa-code","fa-lock","fa-key","fa-user","fa-users","fa-envelope","fa-globe","fa-laptop","fa-desktop","fa-music","fa-video","fa-play","fa-paper-plane","fa-bag-shopping","fa-cart-shopping","fa-circle-info","fa-tag","fa-gift","fa-wifi","fa-gauge-high","fa-book","fa-image","fa-file","fa-file-pdf","fa-crown","fa-heart","fa-database","fa-calendar","fa-comments","fa-link","fa-rocket","fa-list-check","fa-money-bill-wave","fa-trophy","fa-circle-check","fa-palette","fa-pen-nib","fa-gamepad","fa-tv","fa-bell","fa-handshake","fa-arrow-trend-up","fa-ban","fa-book-open","fa-briefcase","fa-chart-column","fa-chart-line","fa-clapperboard","fa-coins","fa-comment-dots","fa-folder","fa-futbol","fa-gear","fa-laptop-code","fa-lightbulb","fa-magnifying-glass","fa-mobile-screen","fa-money-bill-trend-up","fa-phone","fa-satellite-dish","fa-share-nodes","fa-toolbox","fa-user-secret","fa-wrench"]);
 const fields = ['name','short','desc'];
 const kind = p => p.free ? 'free' : p.waSelect ? 'quote' : p.vpnOptions ? 'options' : 'fixed';
 const fail = (error,status=400) => Response.json({error},{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
@@ -23,7 +24,9 @@ export async function migrateAdmin(env) {
     "CREATE TABLE IF NOT EXISTS app_v7_tickets(user_id TEXT PRIMARY KEY,state TEXT NOT NULL CHECK(state IN ('human','bot')),revision INTEGER NOT NULL DEFAULT 0)",
     'CREATE TABLE IF NOT EXISTS app_v7_agent_messages(message_id INTEGER PRIMARY KEY)',
     'CREATE TABLE IF NOT EXISTS app_v8_seen(scope TEXT NOT NULL,item TEXT NOT NULL,through_id INTEGER NOT NULL,PRIMARY KEY(scope,item))',
-    'CREATE TABLE IF NOT EXISTS app_v8_joined(user_id TEXT PRIMARY KEY)'
+    'CREATE TABLE IF NOT EXISTS app_v8_joined(user_id TEXT PRIMARY KEY)',
+    "CREATE TABLE IF NOT EXISTS app_v13_withdrawal_details(withdrawal_id INTEGER PRIMARY KEY,request_id TEXT UNIQUE,fee INTEGER,net INTEGER,recipient TEXT,phone TEXT,method TEXT,resolved_at TEXT,actor_id TEXT,resolution TEXT)",
+    "CREATE TABLE IF NOT EXISTS app_v13_display_names(user_id TEXT PRIMARY KEY,display_name TEXT NOT NULL)"
   ]) await env.DB.prepare(sql).run();
   if(env.AUTH_DB){const db=env.AUTH_DB;db.exec('BEGIN IMMEDIATE');try{
     if(!db.prepare("SELECT 1 FROM app_v4_settings WHERE key='catalog_v12_options'").get()){
@@ -42,6 +45,8 @@ function normalize(raw,original) {
   if (typeof raw.active!=='boolean'||!CATEGORIES.has(raw.cat)) throw Error('Catégorie ou visibilité invalide');
   p.cat=raw.cat;
   for (const f of fields) { const v=text(raw[f],f==='desc'?4000:f==='short'?500:150,f!=='name'); if(v===null)throw Error('Texte invalide : '+f); p[f]=v; }
+  if(raw.features!==undefined){if(!Array.isArray(raw.features)||raw.features.length>12)throw Error('Étiquettes invalides');p.features=raw.features.map(f=>{const label=text(f?.label,100);if(!label||!FEATURE_ICONS_V13.has(f?.icon))throw Error('Étiquette ou icône invalide');return {icon:f.icon,label};});}
+  if(raw.productIcon!==undefined){if(!FEATURE_ICONS_V13.has(raw.productIcon))throw Error('Icône invalide');p.productIcon=raw.productIcon;}
   if(mode==='fixed'){if(!money(raw.price))throw Error('Prix invalide');p.price=raw.price;}
   if(mode==='options'||mode==='quote'){
     if(!Array.isArray(raw.options)||raw.options.length<1||raw.options.length>30)throw Error('Options invalides');
@@ -54,6 +59,8 @@ function merge(e){
   const base=BASE.get(e.id);const initial=base?editable(base):null;
   if(!e.active)return null;
   const p={...(base||{id:e.id,icon:'fa-box',badge:'new',grad:'linear-gradient(135deg,#0f172a,#475569)',tags:[]}),name:e.name,short:e.short,desc:e.desc,cat:e.cat};
+  if(e.features!==undefined)p.features=e.features;
+  if(e.productIcon!==undefined)p.icon=e.productIcon;
   p.adminFields=fields.filter(f=>e.id==='vpn-premium'||!initial||initial[f]!==e[f]);
   if(e.kind==='fixed'){p.price=e.price;if(!initial||initial.price!==e.price||initial.name!==e.name)p.wa=`Bonjour, je souhaite commander ${e.name} (${e.price} XOF).`;}
   if(e.kind==='options'){
@@ -87,7 +94,7 @@ const TABLES={
   users:'SELECT u.id,u.name,u.email,u.emailVerified,u.createdAt,COALESCE(w.balance,0) balance FROM "user" u LEFT JOIN app_wallets w ON w.user_id=u.id WHERE NOT EXISTS(SELECT 1 FROM app_v4_deleted d WHERE d.user_id=u.id) ORDER BY u.createdAt DESC,u.id',
   orders:'SELECT o.id,o.ref,o.user_id,o.product_name,o.amount,o.status,COALESCE(p.provider,o.payment_source) payment_source,o.created_at FROM app_orders o LEFT JOIN app_payments p ON p.reference=o.ref ORDER BY o.id DESC',
   payments:'SELECT reference,user_id,product_name,amount,payment_kind,provider,status,created_at,finalized_at FROM app_payments WHERE rowid>COALESCE((SELECT CAST(value AS INTEGER) FROM app_v4_settings WHERE key=\'payments_floor\'),0) ORDER BY created_at DESC,reference',
-  withdrawals:"SELECT w.id,w.user_id,w.amount,w.status,w.created_at,CASE WHEN w.status<>'requested' OR EXISTS(SELECT 1 FROM app_v8_seen s WHERE s.scope='withdrawals' AND s.item=CAST(w.id AS TEXT)) THEN 1 ELSE 0 END seen FROM app_withdrawals w ORDER BY w.id DESC",
+  withdrawals:"SELECT w.id,w.user_id,u.name AS client_name,w.amount,w.status,w.created_at,d.fee,d.net,d.recipient,d.phone,d.method,d.resolved_at,d.resolution,CASE WHEN w.status<>'requested' OR EXISTS(SELECT 1 FROM app_v8_seen s WHERE s.scope='withdrawals' AND s.item=CAST(w.id AS TEXT)) THEN 1 ELSE 0 END seen FROM app_withdrawals w LEFT JOIN app_v13_withdrawal_details d ON d.withdrawal_id=w.id LEFT JOIN \"user\" u ON u.id=w.user_id ORDER BY w.id DESC",
   reviews:"SELECT r.id,r.author,r.service,r.rating,r.comment,r.created_at,CASE WHEN h.review_id IS NULL THEN 0 ELSE 1 END hidden,CASE WHEN r.id<=COALESCE((SELECT CAST(value AS INTEGER) FROM app_v4_settings WHERE key='reviews_seen'),0) OR EXISTS(SELECT 1 FROM app_v8_seen s WHERE s.scope='reviews' AND s.item=CAST(r.id AS TEXT)) THEN 1 ELSE 0 END seen FROM app_reviews r LEFT JOIN app_hidden_reviews h ON h.review_id=r.id ORDER BY r.id DESC",
   support:'SELECT id,user_id,role,content,created_at FROM app_support_messages ORDER BY id DESC',
   audit:'SELECT actor_id,action,target,created_at FROM app_admin_audit WHERE id>COALESCE((SELECT CAST(value AS INTEGER) FROM app_v4_settings WHERE key=\'audit_floor\'),0) UNION ALL SELECT actor_id,\'catalog_update\',CAST(revision AS TEXT),created_at FROM app_catalog_versions WHERE revision>COALESCE((SELECT CAST(value AS INTEGER) FROM app_v4_settings WHERE key=\'catalog_floor\'),0) ORDER BY created_at DESC'
@@ -120,11 +127,11 @@ export async function handleAdminCatalog(request,env,auth,url){
   const user=await gate(request,env,auth);if(!user)return fail('admin_required',403);
   if(path==='/api/app/admin/me'&&method==='GET')return ok({name:user.name,email:user.email});
   if(path==='/api/app/admin/dashboard'&&method==='GET')return ok(await dashboard(env));
-  if(path==='/api/app/admin/catalog'&&method==='GET'){const {revision,entries}=await loadCatalog(env);return ok({revision,entries});}
+  if(path==='/api/app/admin/catalog'&&method==='GET'){const {revision,entries}=await loadCatalog(env);return ok({revision,entries:entries.map(e=>{const base=BASE.get(e.id);return {...e,productIcon:e.productIcon||(FEATURE_ICONS_V13.has(base?.icon)?base.icon:'fa-box'),features:e.features??[...(base?.tags||[]).map(t=>{const m=typeof t==='string'&&t.match(/^<i class="fa-solid (fa-[a-z0-9-]+)"><\/i>\s*(.*)$/);return m?{icon:FEATURE_ICONS_V13.has(m[1])?m[1]:'fa-box',label:m[2]}:{icon:'fa-box',label:String(t)};}),{icon:'fa-bolt',label:'Livraison rapide'}]};})});}
   if(path==='/api/app/admin/catalog'&&method==='POST'){
     let b,e;try{b=await body(request);e=normalize(b.product,BASE.get(b.product?.id));}catch(err){return fail(err.message);}
     const current=await loadCatalog(env);if(!Number.isSafeInteger(b.revision)||b.revision!==current.revision)return fail('catalog_conflict_reload',409);
-    const old=current.entries.find(p=>p.id===e.id);if(old&&old.kind!==e.kind)return fail('Type de produit non modifiable');
+    const old=current.entries.find(p=>p.id===e.id);if(old&&old.kind!==e.kind)return fail('Type de produit non modifiable');if(old?.features!==undefined&&e.features===undefined)e.features=old.features;if(old?.productIcon!==undefined&&e.productIcon===undefined)e.productIcon=old.productIcon;
     if(!old&&current.entries.length>=MAX)return fail('Limite produits atteinte');
     let changes=current.changes.filter(p=>p.id!==e.id);
     if(e.position!==undefined){const ordered=current.entries.filter(p=>p.id!==e.id);ordered.splice(Math.min(e.position-1,ordered.length),0,e);changes=ordered.map((p,i)=>({...p,position:i+1}));}else{if(old?.position!==undefined)e.position=old.position;changes.push(e);}

@@ -34,6 +34,13 @@ def snapshot(catalog,images):
         elif p.get('waSelect'):q['kind']='quote';q['options']=[{'label':text(x,80)} for x in p['waSelect']]
         elif p.get('vpnOptions'):q['kind']='options';q['options']=[{'label':text(x['label'],80),'price':amount(x['price'])} for x in p['vpnOptions']]
         else:q['kind']='fixed';q['price']=amount(p['price'])
+        if isinstance(p.get('icon'),str) and re.fullmatch(r'fa-[a-z0-9-]{1,50}',p['icon']):q['icon']=p['icon']
+        if 'features' in p:
+            if not isinstance(p['features'],list) or len(p['features'])>12:raise ValueError('Étiquettes invalides')
+            q['features']=[]
+            for f in p['features']:
+                if not isinstance(f,dict) or not re.fullmatch(r'fa-[a-z0-9-]{1,50}',f.get('icon','')):raise ValueError('Icône invalide')
+                q['features'].append({'icon':f['icon'],'label':text(f['label'],100)})
         out.append(q)
     mapped={}
     for row in images.get('images',[]):

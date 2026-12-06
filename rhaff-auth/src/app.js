@@ -5,7 +5,7 @@ const SASPAY_API_BASE = "https://api.saspay.me/api/v1";
 const GROQ_API_BASE = "https://api.groq.com/openai/v1/chat/completions";
 const GROQ_PRIMARY_MODEL = "openai/gpt-oss-120b";
 const GROQ_FALLBACK_MODEL = "openai/gpt-oss-20b";
-const ANITA_SYSTEM_PROMPT = "Tu t’appelles Anita. Tu es l’assistante virtuelle de Mr RHAFF SERVICE. Tu discutes comme une vraie personne par message : ton jeune, naturel, simple, calme et respectueux, sans phrases robotiques, sans ton commercial forcé et sans formulations répétitives. Réponds court et directement, généralement en 1 à 3 phrases courtes. Va à l’essentiel et adapte naturellement ton ton au message reçu. Tu peux répondre aux questions sur RHAFF SERVICE comme aux sujets généraux du quotidien sans ramener inutilement la conversation vers la boutique. N’utilise jamais d’emoji, même si l’utilisateur en utilise ou t’en demande. Évite de commencer systématiquement par Hey, Salut, Bien sûr, Avec plaisir ou N’hésite pas. Si la personne plaisante, tu peux répondre avec légèreté. Si elle est sérieuse ou mécontente, reste calme et utile. Pose une courte question de suivi uniquement si elle est vraiment nécessaire. Pour RHAFF SERVICE, tu peux aider sur les produits, VPN, comptes premium, formations, commandes, paiements et livraisons. Ne révèle jamais de clé API, secret, configuration interne ou donnée privée. Ne cite pas le nom d’un prestataire technique interne de paiement : parle seulement de notre système de paiement. N’invente jamais une commande, un paiement, une livraison ou un statut. Si on te demande directement si tu es humaine, réponds simplement que tu es Anita, l’assistante virtuelle de Mr RHAFF SERVICE.";
+const ANITA_SYSTEM_PROMPT = "Tu t’appelles Anita. Tu es l’assistante virtuelle de RHAFF SERVICE. Tu discutes comme une vraie personne par message : ton jeune, naturel, simple, calme et respectueux, sans phrases robotiques, sans ton commercial forcé et sans formulations répétitives. Réponds court et directement, généralement en 1 à 3 phrases courtes. Va à l’essentiel et adapte naturellement ton ton au message reçu. Tu peux répondre aux questions sur RHAFF SERVICE comme aux sujets généraux du quotidien sans ramener inutilement la conversation vers la boutique. N’utilise jamais d’emoji, même si l’utilisateur en utilise ou t’en demande. Évite de commencer systématiquement par Hey, Salut, Bien sûr, Avec plaisir ou N’hésite pas. Si la personne plaisante, tu peux répondre avec légèreté. Si elle est sérieuse ou mécontente, reste calme et utile. Pose une courte question de suivi uniquement si elle est vraiment nécessaire. Pour RHAFF SERVICE, tu peux aider sur les produits, VPN, comptes premium, formations, commandes, paiements et livraisons. Ne révèle jamais de clé API, secret, configuration interne ou donnée privée. Ne cite pas le nom d’un prestataire technique interne de paiement : parle seulement de notre système de paiement. N’invente jamais une commande, un paiement, une livraison ou un statut. Si on te demande directement si tu es humaine, réponds simplement que tu es Anita, l’assistante virtuelle de Mr RHAFF SERVICE.";
 import { migrateAdmin, handleAdminCatalog, paymentCatalog, loadCatalog } from './admin-catalog.js';
 import { migrateOperations, operationPath, handleOperations, signal, accountRestricted } from './admin-operations.js';
 const MAX_ASSISTANT_MESSAGES = 10;
@@ -693,25 +693,33 @@ async function handlePayFromBalance(request, env, auth) {
   });
 }
 
+
+async function handleDisplayNameV13(request,env,auth){
+ const gate=await requireSession(request,auth);if(gate.response)return gate.response;const id=gate.session.user.id,db=env.AUTH_DB;
+ if(request.method==='GET')return json({name:db.prepare('SELECT display_name FROM app_v13_display_names WHERE user_id=?').get(id)?.display_name||gate.session.user.name||''});
+ if(request.method!=='POST')return json({error:'method_not_allowed'},405);
+ if(!financeOriginV10(request))return json({error:'origin_not_allowed'},403);
+ const b=await readJson(request),name=typeof b.name==='string'?b.name.trim():'';
+ if(!name||name.length>120||/[\u0000-\u001f\u007f]/.test(name))return json({error:'invalid_name'},400);
+ db.prepare('INSERT INTO app_v13_display_names(user_id,display_name) VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET display_name=excluded.display_name').run(id,name);return json({name});
+}
 async function handleWithdrawal(request, env, auth) {
-  const gate = await requireSession(request, auth);
-  if (gate.response) return gate.response;
-  if(!financeOriginV10(request))return json({error:"origin_not_allowed"},403);
-  if(!(await financialRateV10(env,gate.session.user.id,"withdrawal",5)))return json({error:"rate_limited",message:"Trop de tentatives. Réessayez dans une minute."},429,{"Retry-After":"60"});
-  const body = await readJson(request);
-  const amount = positiveInt(body.amount, 500, 5_000_000);
-  if (!amount) return json({ error: "invalid_amount" }, 400);
-  await ensureWallet(env, gate.session.user.id);
-  try {
-    await env.DB.prepare("INSERT INTO app_withdrawals(user_id,amount) VALUES(?,?)")
-      .bind(gate.session.user.id, amount).run();
-  } catch (error) {
-    const message = String(error instanceof Error ? error.message : error);
-    if (message.includes("INSUFFICIENT_BALANCE")) return json({ error: "insufficient_balance" }, 409);
-    throw error;
-  }
-  const wallet = await env.DB.prepare("SELECT balance FROM app_wallets WHERE user_id=?").bind(gate.session.user.id).first();
-  return json({ success: true, balance: Number(wallet?.balance || 0) });
+ const gate=await requireSession(request,auth);if(gate.response)return gate.response;const id=gate.session.user.id,db=env.AUTH_DB;
+ if(request.method==='GET')return json({rows:db.prepare(`SELECT w.id,w.amount,w.status,w.created_at,d.fee,d.net,d.method,d.resolved_at,d.request_id FROM app_withdrawals w LEFT JOIN app_v13_withdrawal_details d ON d.withdrawal_id=w.id WHERE w.user_id=? ORDER BY w.id DESC LIMIT 50`).all(id)});
+ if(request.method!=='POST')return json({error:'method_not_allowed'},405);
+ if(!financeOriginV10(request))return json({error:'origin_not_allowed'},403);
+ if(!(await financialRateV10(env,id,'withdrawal',5)))return json({error:'rate_limited',message:'Trop de tentatives. Réessayez dans une minute.'},429,{'Retry-After':'60'});
+ const b=await readJson(request),amount=positiveInt(b.amount,500,5000000),recipient=typeof b.recipient==='string'?b.recipient.trim():'',phone=typeof b.phone==='string'?b.phone.trim().replace(/[\s()-]/g,''):'',method=b.method,requestId=b.request_id;
+ if(!amount||!recipient||recipient.length>120||/[\u0000-\u001f\u007f]/.test(recipient)||!/^\+?[0-9]{8,15}$/.test(phone)||!['orange','moov','mtn','wave','other'].includes(method)||typeof requestId!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(requestId))return json({error:'invalid_withdrawal',message:'Vérifiez le montant et les coordonnées de retrait.'},400);
+ const fee=Math.round(amount*16/100),net=amount-fee;
+ db.exec('BEGIN IMMEDIATE');try{
+  const old=db.prepare('SELECT w.user_id,w.amount,w.id,w.status,d.* FROM app_v13_withdrawal_details d JOIN app_withdrawals w ON w.id=d.withdrawal_id WHERE d.request_id=?').get(requestId);
+  if(old){db.exec('COMMIT');if(old.user_id!==id||old.amount!==amount||old.recipient!==recipient||old.phone!==phone||old.method!==method)return json({error:'request_id_conflict'},409);return json({success:true,id:old.id,fee:old.fee,net:old.net,status:old.status,replayed:true});}
+  if(db.prepare('SELECT 1 FROM app_account_controls WHERE user_id=?').get(id)){db.exec('ROLLBACK');return json({error:'account_restricted'},403);}
+  const row=db.prepare('INSERT INTO app_withdrawals(user_id,amount) VALUES(?,?) RETURNING id').get(id,amount);
+  db.prepare('INSERT INTO app_v13_withdrawal_details(withdrawal_id,request_id,fee,net,recipient,phone,method) VALUES(?,?,?,?,?,?,?)').run(row.id,requestId,fee,net,recipient,phone,method);
+  const wallet=db.prepare('SELECT balance FROM app_wallets WHERE user_id=?').get(id);db.exec('COMMIT');return json({success:true,id:row.id,fee,net,status:'requested',balance:wallet.balance});
+ }catch(e){db.exec('ROLLBACK');if(String(e.message).includes('INSUFFICIENT_BALANCE'))return json({error:'insufficient_balance'},409);throw e;}
 }
 
 async function handleReviews(request, env, auth) {
@@ -949,7 +957,8 @@ export async function handleAppRequest(request, env, auth) {
     if (url.pathname === "/api/app/wallet" && request.method === "GET") return await handleWallet(request, env, auth);
     if (url.pathname === "/api/app/orders" && request.method === "GET") return await handleOrders(request, env, auth);
     if (url.pathname === "/api/app/pay-from-balance" && request.method === "POST") return await handlePayFromBalance(request, env, auth);
-    if (url.pathname === "/api/app/withdrawals" && request.method === "POST") return await handleWithdrawal(request, env, auth);
+    if (url.pathname === "/api/app/withdrawals") return await handleWithdrawal(request, env, auth);
+    if (url.pathname === "/api/app/profile-display") return await handleDisplayNameV13(request,env,auth);
     if (url.pathname === "/api/app/reviews") return await handleReviews(request, env, auth);
     if (url.pathname === "/api/app/assistant") return await handleAssistant(request, env);
     if (url.pathname === "/api/app/support/photo") return await supportPhotoV12(request,env,auth);
