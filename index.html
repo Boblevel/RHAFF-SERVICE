@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8"/>
-<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content"/>
 <title>RHAFF SERVICE — Boutique Digitale Premium</title>
 <meta name="theme-color" content="#ffffff"/>
 <meta name="application-name" content="RHAFF SERVICE"/>
@@ -188,6 +188,19 @@ function catalogFetchV11(url){const c=typeof AbortController==='function'?new Ab
  #supportOverlay .support-panel{width:100%;height:100%;max-height:100%;margin:0;border-radius:0;animation:none}
  #supportOverlay .support-input-wrap{padding:8px 12px max(8px,env(safe-area-inset-bottom,0px))!important}
  #supportOverlay .support-header{padding:10px 14px}
+}
+</style>
+<style id="rhaff-chat-viewport-fix">
+#supportOverlay.open{overflow:hidden;contain:layout paint;box-sizing:border-box}
+#supportOverlay .support-panel{min-height:0;overflow:hidden}
+#supportOverlay .support-input-wrap{position:relative;z-index:2;flex:0 0 auto;align-items:center;background:#fff}
+#supportOverlay #supportMessages{min-height:0;flex:1 1 0;overflow-y:auto;overscroll-behavior:contain}
+@media(max-width:479px),(pointer:coarse){
+ #supportOverlay.open{padding:0!important;align-items:stretch}
+ #supportOverlay .support-panel{height:100%;max-height:100%;width:100%;margin:0;display:flex;flex-direction:column}
+ #supportOverlay .support-input-wrap{padding:8px 12px calc(14px + env(safe-area-inset-bottom,0px))!important;margin-bottom:8px}
+ #supportOverlay.keyboard-visible .support-input-wrap{padding:6px 12px 8px!important;margin-bottom:0}
+ #supportOverlay.keyboard-visible .support-header{padding:8px 12px}
 }
 </style>
 </head>
@@ -1224,12 +1237,14 @@ function clearSupportUnread(){
   updateSupportUnreadBadge();
 }
 let supportLockV11=null;
-let supportViewportFrame=0,supportViewportTimers=[];
+let supportViewportFrame=0,supportViewportTimers=[],supportFullHeight=0;
 function syncSupportViewport(){
   const overlay=document.getElementById("supportOverlay");
   if(!overlay||!overlay.classList.contains("open"))return;
   const viewport=window.visualViewport;
-  const height=Math.max(1,Math.floor(viewport&&viewport.height||window.innerHeight));
+  const height=Math.max(1,Math.floor(Math.min(window.innerHeight,viewport?.height||window.innerHeight)));
+  if(document.activeElement?.id!=='supportInput')supportFullHeight=Math.max(supportFullHeight,height);
+  overlay.classList.toggle('keyboard-visible',supportFullHeight-height>100);
   const top=Math.max(0,Math.round(viewport&&viewport.offsetTop||0));
   const messages=document.getElementById('supportMessages');
   const atEnd=messages&&messages.scrollHeight-messages.clientHeight-messages.scrollTop<40;
@@ -1244,7 +1259,7 @@ function settleSupportViewport(){
   // Mobile browsers can report the final keyboard dimensions after focus/resize.
   for(const timer of supportViewportTimers)clearTimeout(timer);
   syncSupportViewport();queueSupportViewport();
-  supportViewportTimers=[50,120,250,400,650,1000].map(ms=>setTimeout(queueSupportViewport,ms));
+  supportViewportTimers=[50,120,250,400,650,1000,1500,2200].map(ms=>setTimeout(queueSupportViewport,ms));
 }
 function cancelSupportViewport(){
   for(const timer of supportViewportTimers)clearTimeout(timer);
@@ -1252,8 +1267,8 @@ function cancelSupportViewport(){
   if(supportViewportFrame)cancelAnimationFrame(supportViewportFrame);
   supportViewportFrame=0;
 }
-function lockSupportV11(){if(supportLockV11||drawerOpen)return;const b=document.body;supportLockV11={y:window.scrollY,position:b.style.position,top:b.style.top,left:b.style.left,right:b.style.right,overflow:b.style.overflow};b.style.position='fixed';b.style.top=-supportLockV11.y+'px';b.style.left='0';b.style.right='0';b.style.overflow='hidden';}
-function resetSupportViewport(){cancelSupportViewport();const overlay=document.getElementById("supportOverlay");if(overlay){overlay.style.top='';overlay.style.bottom='';overlay.style.height='';}if(supportLockV11){const b=document.body,s=supportLockV11;supportLockV11=null;for(const k of ['position','top','left','right','overflow'])b.style[k]=s[k];window.scrollTo(0,s.y);}}
+function lockSupportV11(){if(supportLockV11||drawerOpen)return;const b=document.body;supportLockV11={y:window.scrollY,position:b.style.position,top:b.style.top,left:b.style.left,right:b.style.right,overflow:b.style.overflow};supportLockV11.htmlOverflow=document.documentElement.style.overflow;document.documentElement.style.overflow='hidden';b.style.overflow='hidden';}
+function resetSupportViewport(){cancelSupportViewport();const overlay=document.getElementById("supportOverlay");supportFullHeight=0;if(overlay){overlay.classList.remove('keyboard-visible');overlay.style.top='';overlay.style.bottom='';overlay.style.height='';}if(supportLockV11){const b=document.body,s=supportLockV11;supportLockV11=null;document.documentElement.style.overflow=s.htmlOverflow||'';for(const k of ['position','top','left','right','overflow'])b.style[k]=s[k];window.scrollTo(0,s.y);}}
 if(window.visualViewport){window.visualViewport.addEventListener('resize',queueSupportViewport);window.visualViewport.addEventListener('scroll',queueSupportViewport);}
 window.addEventListener('resize',queueSupportViewport);
 window.addEventListener('orientationchange',settleSupportViewport);
@@ -1343,7 +1358,7 @@ function navRestoreV13(){let s;try{const entry=performance.getEntriesByType('nav
  if(s.filter&&s.filter!=='all'){const b=[...document.querySelectorAll('.filt')].find(x=>(x.getAttribute('onclick')||'').includes("'"+s.filter+"'"));if(b)setFilter(s.filter,b);}
  if(s.drawer&&!drawerOpen&&location.pathname!=='/support'&&!location.pathname.startsWith('/produit/'))openDrawer(s.tab==='auth'?'auth':'cart');if(drawerOpen&&['cart','auth'].includes(s.tab))switchDrawerTab(s.tab);
  if(s.settings&&currentUser&&s.owner===currentUser.id&&drawerOpen){openSettingsV12();settingsViewV13(s.settingsPage);}if(drawerOpen&&!currentUser&&s.register)switchAuthTab('register');if(s.recharge&&currentUser&&s.owner===currentUser.id&&drawerOpen)openRechargeModal();
- const y=Math.max(0,Number(s.scroll)||0);const restore=()=>{if(location.pathname!==s.path)return;if(drawerOpen){savedScrollY=y;document.body.style.top=-y+'px';document.getElementById('drawer').scrollTop=Number(s.drawerY)||0;}else if(supportLockV11){supportLockV11.y=y;document.body.style.top=-y+'px';const messages=document.getElementById('supportMessages');if(messages.children.length)messages.scrollTop=Number(s.supportY)||0;}else window.scrollTo(0,y);if(activeProductId)document.getElementById('productDetailPage').scrollTop=Number(s.detailY)||0;};let touched=false;const stop=()=>{touched=true;};window.addEventListener('pointerdown',stop,{once:true,passive:true});window.addEventListener('touchstart',stop,{once:true,passive:true});requestAnimationFrame(restore);setTimeout(()=>{if(!touched)restore();window.removeEventListener('pointerdown',stop);window.removeEventListener('touchstart',stop);},350);
+ const y=Math.max(0,Number(s.scroll)||0);const restore=()=>{if(location.pathname!==s.path)return;if(drawerOpen){savedScrollY=y;document.body.style.top=-y+'px';document.getElementById('drawer').scrollTop=Number(s.drawerY)||0;}else if(supportLockV11){supportLockV11.y=y;const messages=document.getElementById('supportMessages');if(messages.children.length)messages.scrollTop=Number(s.supportY)||0;}else window.scrollTo(0,y);if(activeProductId)document.getElementById('productDetailPage').scrollTop=Number(s.detailY)||0;};let touched=false;const stop=()=>{touched=true;};window.addEventListener('pointerdown',stop,{once:true,passive:true});window.addEventListener('touchstart',stop,{once:true,passive:true});requestAnimationFrame(restore);setTimeout(()=>{if(!touched)restore();window.removeEventListener('pointerdown',stop);window.removeEventListener('touchstart',stop);},350);
 }
 window.addEventListener('pagehide',navSaveV13);document.addEventListener('visibilitychange',()=>{if(document.hidden)navSaveV13();});
 function withdrawalFieldsV13(){return {amount:Number(document.getElementById('withdrawAmount').value),recipient:document.getElementById('withdrawRecipientV13').value.trim(),phone:document.getElementById('withdrawPhoneV13').value.trim().replace(/[\s()-]/g,''),method:document.getElementById('withdrawMethodV13').value};}

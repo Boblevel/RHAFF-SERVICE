@@ -779,14 +779,22 @@ async function supportPhotoV12(request,env,auth){
   if(request.method!=='POST')return json({error:'method_not_allowed'},405);
   if(!['https://rhaffservice.com','https://www.rhaffservice.com'].includes(request.headers.get('Origin')))return json({error:'origin_not_allowed'},403);
   if(!(await allowAssistantRequest(request,env)))return json({error:'rate_limited'},429);
-  const body=await readJson(request,900100),raw=body.data;
+  const body=await readJson(request,901000),raw=body.data;
+  let target=id,agent=false;
+  if(Object.prototype.hasOwnProperty.call(body,'target_user_id')){
+    const admin=user.emailVerified&&String(env.ADMIN_EMAILS||'').split(',').map(x=>x.trim().toLowerCase()).includes(String(user.email||'').toLowerCase());
+    if(!admin)return json({error:'forbidden'},403);
+    if(typeof body.target_user_id!=='string'||!body.target_user_id||body.target_user_id.length>160)return json({error:'invalid_thread'},400);
+    target=body.target_user_id;agent=true;
+  }
   if(typeof raw!=='string'||raw.length<16||raw.length>900000||!/^[A-Za-z0-9+/]+={0,2}$/.test(raw)||raw.length%4!==0)return json({error:'invalid_photo'},400);
   const bytes=Buffer.from(raw,'base64');if(bytes.length>675000||bytes.length<16||bytes.toString('base64')!==raw||!validSupportJpegV12(bytes))return json({error:'invalid_photo'},400);
   db.exec('BEGIN IMMEDIATE');try{
-    if(!db.prepare("SELECT 1 FROM app_v7_tickets t JOIN app_v8_joined j ON j.user_id=t.user_id WHERE t.user_id=? AND t.state='human'").get(id)||accountRestricted(env,id)){db.exec('ROLLBACK');return json({error:'ticket_not_joined'},409);}
-    const count=db.prepare('SELECT COUNT(*) n FROM app_v12_support_photos p JOIN app_support_messages m ON m.id=p.message_id WHERE m.user_id=?').get(id).n,total=db.prepare('SELECT COALESCE(SUM(length(data)),0) n FROM app_v12_support_photos').get().n;
+    if(!db.prepare("SELECT 1 FROM app_v7_tickets t JOIN app_v8_joined j ON j.user_id=t.user_id WHERE t.user_id=? AND t.state='human'").get(target)||accountRestricted(env,target)||!db.prepare('SELECT 1 FROM "user" WHERE id=? AND NOT EXISTS(SELECT 1 FROM app_v4_deleted WHERE user_id=?)').get(target,target)){db.exec('ROLLBACK');return json({error:'ticket_not_joined'},409);}
+    const count=db.prepare('SELECT COUNT(*) n FROM app_v12_support_photos p JOIN app_support_messages m ON m.id=p.message_id WHERE m.user_id=?').get(target).n,total=db.prepare('SELECT COALESCE(SUM(length(data)),0) n FROM app_v12_support_photos').get().n;
     if(count>=20||total+bytes.length>100*1024*1024){db.exec('ROLLBACK');return json({error:'photo_quota_reached'},429);}
-    const messageId=Number(db.prepare("INSERT INTO app_support_messages(user_id,role,content) VALUES(?,'user','Photo jointe')").run(id).lastInsertRowid);
+    const messageId=Number(db.prepare("INSERT INTO app_support_messages(user_id,role,content) VALUES(?,?,'Photo jointe')").run(target,agent?'assistant':'user').lastInsertRowid);
+    if(agent){db.prepare('INSERT INTO app_v7_agent_messages(message_id) VALUES(?)').run(messageId);db.prepare('DELETE FROM app_v11_typing WHERE user_id=?').run(target);db.prepare('INSERT INTO app_admin_audit(actor_id,action,target) VALUES(?,?,?)').run(id,'support_photo',target);}
     db.prepare('INSERT INTO app_v12_support_photos(message_id,data) VALUES(?,?)').run(messageId,bytes);db.exec('COMMIT');return json({success:true,id:messageId},201);
   }catch(e){db.exec('ROLLBACK');throw e;}
 }
