@@ -172,10 +172,23 @@ function catalogFetchV11(url){const c=typeof AbortController==='function'?new Ab
 </style>
 <style id="rhaff-checkout-css">.rhaff-checkout-pending{outline:2px solid #d97706!important;outline-offset:1px}.rhaff-checkout-pending::after{content:"En attente · Reprendre";display:block;font-size:11px;font-weight:700;margin:3px;color:inherit}.rhaff-payment-resume{margin-top:10px;border-color:#d97706;color:#92400e;background:#fff7ed}</style>
 <style id="rhaff-v13-css">
-#dbNameV13{font-size:14px;font-weight:700;color:#111827;background:#fff;border-radius:10px;padding:10px 12px;text-align:left;white-space:normal;overflow-wrap:anywhere;margin-bottom:12px;text-shadow:none}
+#dbNameV13{display:table;width:fit-content;max-width:100%;box-sizing:border-box;font-size:14px;font-weight:700;color:#111827;background:#fff;border-radius:10px;padding:6px 10px;text-align:left;white-space:normal;overflow-wrap:anywhere;margin-bottom:12px;text-shadow:none}
 #settingsV12 .settings-card{scrollbar-width:none;-ms-overflow-style:none}#settingsV12 .settings-card::-webkit-scrollbar{display:none}#settingsV12 .settings-card [hidden]{display:none!important}#settingsV12 .settings-card .v13-menu{display:grid;gap:10px}#settingsV12 .settings-card .v13-menu button{display:flex;justify-content:space-between;align-items:center;text-align:left;background:var(--card, var(--bg));color:var(--text);border:1px solid var(--border,#d8d5e6);padding:14px;border-radius:12px}#settingsV12 .settings-card .v13-back{margin:8px 0}#settingsV12 .settings-card details>summary{display:none}#settingsV12 .settings-card details{border:0;padding:0;margin:0}#settingsV12 .settings-card{min-height:min(460px,90%)}
 .support-float{bottom:calc(90px + env(safe-area-inset-bottom,0px))!important}.support-input-wrap{padding:12px 12px calc(24px + env(safe-area-inset-bottom,0px))!important}.support-input-wrap input{min-height:44px}.support-send-btn{align-self:center}
 #withdrawExtraV13{display:grid;gap:8px;text-align:left;margin:10px 0}#withdrawExtraV13 label{display:grid;gap:4px;font-size:13px;color:var(--text)}#withdrawExtraV13 input,#withdrawExtraV13 select{width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--border,#ccc);border-radius:9px;color:var(--text);background:var(--bg)}#withdrawFeesV13{padding:10px;border-radius:10px;background:rgba(16,185,129,.1);font-size:13px;line-height:1.6;color:var(--text)}.withdraw-row-v13{padding:12px;border:1px solid var(--border,#ddd);border-radius:12px;font-size:13px;display:grid;gap:5px}.withdraw-state-v13{font-weight:700}.withdraw-state-v13.requested{color:#a66a08}.withdraw-state-v13.paid{color:#16803c}.withdraw-state-v13.cancelled{color:#b42318}#withdrawHistoryV13{display:grid;gap:8px;margin-bottom:14px}#modalWithdraw .db-modal{max-height:90vh;overflow:auto;box-sizing:border-box}
+</style>
+<style id="rhaff-support-keyboard-css">
+#supportOverlay{box-sizing:border-box}
+#supportOverlay .support-panel{min-height:0;max-height:100%;box-sizing:border-box}
+#supportOverlay .support-messages{flex:1 1 0;min-height:0;overflow-y:auto}
+#supportOverlay .support-input-wrap{flex:0 0 auto;box-sizing:border-box;align-items:center}
+#supportOverlay #supportInput{min-width:0;box-sizing:border-box;font-size:16px}
+@media (max-width:479px),(pointer:coarse){
+ #supportOverlay.open{align-items:stretch;justify-content:center;padding:0}
+ #supportOverlay .support-panel{width:100%;height:100%;max-height:100%;margin:0;border-radius:0;animation:none}
+ #supportOverlay .support-input-wrap{padding:8px 12px max(8px,env(safe-area-inset-bottom,0px))!important}
+ #supportOverlay .support-header{padding:10px 14px}
+}
 </style>
 </head>
 <body>
@@ -1211,20 +1224,46 @@ function clearSupportUnread(){
   updateSupportUnreadBadge();
 }
 let supportLockV11=null;
+let supportViewportFrame=0,supportViewportTimers=[];
 function syncSupportViewport(){
   const overlay=document.getElementById("supportOverlay");
   if(!overlay||!overlay.classList.contains("open"))return;
   const viewport=window.visualViewport;
-  const height=Math.max(1,Math.round(viewport&&viewport.height||window.innerHeight));
+  const height=Math.max(1,Math.floor(viewport&&viewport.height||window.innerHeight));
   const top=Math.max(0,Math.round(viewport&&viewport.offsetTop||0));
+  const messages=document.getElementById('supportMessages');
+  const atEnd=messages&&messages.scrollHeight-messages.clientHeight-messages.scrollTop<40;
   overlay.style.top=top+"px";overlay.style.bottom="auto";overlay.style.height=height+"px";
+  if(atEnd)messages.scrollTop=messages.scrollHeight;
+}
+function queueSupportViewport(){
+  if(supportViewportFrame)return;
+  supportViewportFrame=requestAnimationFrame(()=>{supportViewportFrame=0;syncSupportViewport();});
+}
+function settleSupportViewport(){
+  // Mobile browsers can report the final keyboard dimensions after focus/resize.
+  for(const timer of supportViewportTimers)clearTimeout(timer);
+  syncSupportViewport();queueSupportViewport();
+  supportViewportTimers=[50,120,250,400,650,1000].map(ms=>setTimeout(queueSupportViewport,ms));
+}
+function cancelSupportViewport(){
+  for(const timer of supportViewportTimers)clearTimeout(timer);
+  supportViewportTimers=[];
+  if(supportViewportFrame)cancelAnimationFrame(supportViewportFrame);
+  supportViewportFrame=0;
 }
 function lockSupportV11(){if(supportLockV11||drawerOpen)return;const b=document.body;supportLockV11={y:window.scrollY,position:b.style.position,top:b.style.top,left:b.style.left,right:b.style.right,overflow:b.style.overflow};b.style.position='fixed';b.style.top=-supportLockV11.y+'px';b.style.left='0';b.style.right='0';b.style.overflow='hidden';}
-function resetSupportViewport(){const overlay=document.getElementById("supportOverlay");if(overlay){overlay.style.top='';overlay.style.bottom='';overlay.style.height='';}if(supportLockV11){const b=document.body,s=supportLockV11;supportLockV11=null;for(const k of ['position','top','left','right','overflow'])b.style[k]=s[k];window.scrollTo(0,s.y);}}
-if(window.visualViewport){window.visualViewport.addEventListener('resize',syncSupportViewport);window.visualViewport.addEventListener('scroll',syncSupportViewport);}
-window.addEventListener('resize',syncSupportViewport);
+function resetSupportViewport(){cancelSupportViewport();const overlay=document.getElementById("supportOverlay");if(overlay){overlay.style.top='';overlay.style.bottom='';overlay.style.height='';}if(supportLockV11){const b=document.body,s=supportLockV11;supportLockV11=null;for(const k of ['position','top','left','right','overflow'])b.style[k]=s[k];window.scrollTo(0,s.y);}}
+if(window.visualViewport){window.visualViewport.addEventListener('resize',queueSupportViewport);window.visualViewport.addEventListener('scroll',queueSupportViewport);}
+window.addEventListener('resize',queueSupportViewport);
+window.addEventListener('orientationchange',settleSupportViewport);
+window.addEventListener('pageshow',settleSupportViewport);
+document.addEventListener('focusin',event=>{if(event.target?.id==='supportInput')settleSupportViewport();});
+document.addEventListener('focusout',event=>{if(event.target?.id==='supportInput')settleSupportViewport();});
+// Pointer activation also covers reopening a dismissed keyboard on an already focused input.
+document.addEventListener('pointerup',event=>{if(event.target?.id==='supportInput')settleSupportViewport();});
 async function openSupportChat(){
-  document.getElementById('supportOverlay').classList.add('open');lockSupportV11();syncSupportViewport();clearSupportUnread();readSupportV12(supportLatestV7);pushRoute('/support');
+  document.getElementById('supportOverlay').classList.add('open');lockSupportV11();settleSupportViewport();clearSupportUnread();readSupportV12(supportLatestV7);pushRoute('/support');
   // Do not automatically open the keyboard. Keep the composer visible on user focus.
   await loadSupportHistory();
 }
