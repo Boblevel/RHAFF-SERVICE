@@ -737,26 +737,63 @@ async function handleWithdrawal(request, env, auth) {
  }catch(e){db.exec('ROLLBACK');if(String(e.message).includes('INSUFFICIENT_BALANCE'))return json({error:'insufficient_balance'},409);throw e;}
 }
 
-async function handleReviews(request, env, auth) {
-  if (request.method === "GET") {
-    const rows = await env.DB.prepare(
-      "SELECT author,service,rating,comment,created_at FROM app_reviews WHERE id NOT IN (SELECT review_id FROM app_hidden_reviews) AND datetime(created_at)<=CURRENT_TIMESTAMP ORDER BY created_at DESC LIMIT 100",
-    ).all();
-    return json({ reviews: rows.results || [] });
+// Reviews: bounded WebP avatar, optional country and stable product identity.
+const REVIEW_COUNTRIES=new Set('AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW'.split(' '));
+const REVIEW_PHOTO_MAX=96*1024;
+function reviewWebp(raw){
+  if(typeof raw!=='string'||raw.length>Math.ceil(REVIEW_PHOTO_MAX/3)*4||raw.length%4||!/^[A-Za-z0-9+/]+={0,2}$/.test(raw))return null;
+  const b=Buffer.from(raw,'base64');if(b.toString('base64')!==raw||b.length<26||b.length>REVIEW_PHOTO_MAX)return null;
+  if(b.toString('ascii',0,4)!=='RIFF'||b.toString('ascii',8,12)!=='WEBP'||b.readUInt32LE(4)!==b.length-8)return null;
+  // Chromium can attach an ICC profile to a canvas-generated WebP. Strip it
+  // and any other metadata, retaining just one opaque image chunk.
+  let image=null,extended=null;const seen=new Set();
+  for(let i=12;i<b.length;){
+    if(i+8>b.length)return null;const kind=b.toString('ascii',i,i+4),size=b.readUInt32LE(i+4),end=i+8+size+(size%2);if(end>b.length||seen.has(kind))return null;seen.add(kind);
+    const data=b.subarray(i+8,i+8+size);
+    if(kind==='VP8X'){if(i!==12||size!==10||(data[0]&~0x2c)!==0||data[1]||data[2]||data[3])return null;extended=[1+data.readUIntLE(4,3),1+data.readUIntLE(7,3)];}
+    else if(['ICCP','EXIF','XMP '].includes(kind)){if(!extended)return null;}
+    else if(kind==='VP8 '||kind==='VP8L'){if(image)return null;image={kind,data,chunk:b.subarray(i,end)};}else return null;
+    i=end;
   }
-  if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
-  const gate = await requireSession(request, auth);
-  if (gate.response) return gate.response;
-  const body = await readJson(request);
-  const author = cleanText(body.author || gate.session.user.name || gate.session.user.email?.split("@")[0], 80);
-  const service = cleanText(body.service, 120) || null;
-  const comment = cleanText(body.comment, 1200);
-  const rating = positiveInt(body.rating, 1, 5);
-  if (!author || !comment || !rating) return json({ error: "invalid_review" }, 400);
-  await env.DB.prepare(
-    "INSERT INTO app_reviews(user_id,author,service,rating,comment) VALUES(?,?,?,?,?)",
-  ).bind(gate.session.user.id, author, service, rating, comment).run();
-  return json({ success: true }, 201);
+  if(!image)return null;const {kind,data,chunk}=image;let w,h;
+  if(kind==='VP8 '){if(data.length<10||(data[0]&1)!==0||data[3]!==0x9d||data[4]!==1||data[5]!==0x2a)return null;w=data.readUInt16LE(6)&0x3fff;h=data.readUInt16LE(8)&0x3fff;}
+  else{if(data.length<5||data[0]!==0x2f||data[4]>>5)return null;const bits=data.readUInt32LE(1);w=(bits&0x3fff)+1;h=((bits>>>14)&0x3fff)+1;}
+  if(w<1||h<1||w>320||h>320||(extended&&(extended[0]!==w||extended[1]!==h)))return null;
+  const header=Buffer.alloc(12);header.write('RIFF');header.writeUInt32LE(4+chunk.length,4);header.write('WEBP',8);return Buffer.concat([header,chunk]);
+}
+async function handleReviewPhoto(request,env,auth,url){
+  if(!['GET','HEAD'].includes(request.method))return json({error:'method_not_allowed'},405);
+  const id=Number(url.searchParams.get('id'));if(!Number.isSafeInteger(id)||id<1)return json({error:'not_found'},404);
+  const row=env.AUTH_DB.prepare(`SELECT e.photo,EXISTS(SELECT 1 FROM app_hidden_reviews h WHERE h.review_id=r.id) hidden FROM app_review_extras e JOIN app_reviews r ON r.id=e.review_id WHERE r.id=? AND e.photo IS NOT NULL`).get(id);
+  if(!row)return json({error:'not_found'},404);
+  if(row.hidden){const session=await sessionFor(request,auth);if(!session?.user?.emailVerified||!isAdminEmail(env,session.user.email))return json({error:'not_found'},404);}
+  return new Response(request.method==='HEAD'?null:row.photo,{headers:{'Content-Type':'image/webp','Cache-Control':'private, no-store, max-age=0','X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'same-site','Content-Security-Policy':"default-src 'none'; sandbox"}});
+}
+async function handleReviews(request,env,auth){
+  const db=env.AUTH_DB,url=new URL(request.url);
+  if(request.method==='GET'){
+    const pid=url.searchParams.get('product_id');let args=[],filter='';
+    if(pid!==null){const {products}=await loadCatalog(env),p=products.find(x=>x.id===pid);if(!p)return json({reviews:[]});filter=' AND (e.product_id=? OR (e.product_id IS NULL AND lower(trim(r.service))=lower(trim(?))))';args=[pid,p.name];}
+    const rows=db.prepare(`SELECT r.id,r.author,r.service,r.rating,r.comment,r.created_at,e.country,e.product_id,COALESCE(e.legacy,0) legacy,CASE WHEN e.photo IS NOT NULL THEN 1 ELSE 0 END photo FROM app_reviews r LEFT JOIN app_review_extras e ON e.review_id=r.id WHERE NOT EXISTS(SELECT 1 FROM app_hidden_reviews h WHERE h.review_id=r.id) AND datetime(r.created_at)<=CURRENT_TIMESTAMP${filter} ORDER BY datetime(r.created_at) DESC,r.id DESC LIMIT 100`).all(...args);
+    return json({reviews:rows.map(r=>({...r,photo:r.photo?`${AUTH_BASE_URL}/api/app/review-photo?id=${r.id}`:null}))},200,{'Cache-Control':'no-store'});
+  }
+  if(request.method!=='POST')return json({error:'method_not_allowed'},405);
+  const gate=await requireSession(request,auth);if(gate.response)return gate.response;
+  if(!financeOriginV10(request))return json({error:'origin_not_allowed'},403);
+  let body;try{body=await readJson(request,150000);}catch(e){if(String(e.message).includes('PAYLOAD_TOO_LARGE'))throw e;return json({error:'invalid_review'},400);}
+  if(!body||typeof body!=='object'||Array.isArray(body))return json({error:'invalid_review'},400);
+  const uid=gate.session.user.id,author=cleanText(body.author||gate.session.user.name||gate.session.user.email?.split('@')[0],80),comment=cleanText(body.comment,1200),rating=positiveInt(body.rating,1,5);
+  const country=body.country==null?null:body.country;if(!author||!comment||!rating||(country!==null&&!REVIEW_COUNTRIES.has(country)))return json({error:'invalid_review'},400);
+  let service=cleanText(body.service,120)||null,pid=null;
+  if(body.product_id!=null){const {products}=await loadCatalog(env);const p=products.find(x=>x.id===body.product_id);if(!p)return json({error:'invalid_product'},400);pid=p.id;service=p.name;}
+  const photo=body.photo_data==null?null:reviewWebp(body.photo_data);if(body.photo_data!=null&&!photo)return json({error:'invalid_photo',message:'Photo WebP invalide (320 px, 96 Kio maximum).'},400);
+  db.exec('BEGIN IMMEDIATE');try{
+    if(db.prepare("SELECT COUNT(*) n FROM app_reviews WHERE user_id=? AND datetime(created_at)>=datetime('now','-1 day')").get(uid).n>=10){db.exec('ROLLBACK');return json({error:'rate_limited',message:'Maximum 10 avis par jour.'},429);}
+    if(photo&&Number(db.prepare('SELECT COALESCE(SUM(length(photo)),0) n FROM app_review_extras').get().n)+photo.length>32*1024*1024){db.exec('ROLLBACK');return json({error:'photo_quota_reached',message:'Espace photo plein. Vous pouvez publier sans photo.'},507);}
+    const id=Number(db.prepare('INSERT INTO app_reviews(user_id,author,service,rating,comment) VALUES(?,?,?,?,?)').run(uid,author,service,rating,comment).lastInsertRowid);
+    if(country||pid||photo)db.prepare('INSERT INTO app_review_extras(review_id,country,product_id,photo) VALUES(?,?,?,?)').run(id,country,pid,photo);
+    db.exec('COMMIT');return json({success:true,id},201);
+  }catch(e){db.exec('ROLLBACK');throw e;}
 }
 
 
@@ -984,6 +1021,7 @@ export async function handleAppRequest(request, env, auth) {
     if (url.pathname === "/api/app/pay-from-balance" && request.method === "POST") return await handlePayFromBalance(request, env, auth);
     if (url.pathname === "/api/app/withdrawals") return await handleWithdrawal(request, env, auth);
     if (url.pathname === "/api/app/profile-display") return await handleDisplayNameV13(request,env,auth);
+    if (url.pathname === "/api/app/review-photo") return await handleReviewPhoto(request,env,auth,url);
     if (url.pathname === "/api/app/reviews") return await handleReviews(request, env, auth);
     if (url.pathname === "/api/app/assistant") return await handleAssistant(request, env);
     if (url.pathname === "/api/app/support/photo") return await supportPhotoV12(request,env,auth);
