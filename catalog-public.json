@@ -1,0 +1,408 @@
+{
+  "revision": 35,
+  "products": [
+    {
+      "id": "vpn-premium",
+      "cat": "vpn",
+      "name": "CONNEXION GRATUIT ILLIMITÉ 🌍",
+      "short": "Téléchargez gratuitement Barka Tunnel. Les abonnements VPN restent payants.",
+      "desc": "Application Barka Tunnel pour Android. Téléchargement gratuit ; les abonnements VPN sont disponibles dans l’application.",
+      "kind": "free",
+      "directUrl": "https://apkpure.com/p/com.barkatunnel.app",
+      "icon": "fa-shield-halved"
+    },
+    {
+      "id": "script-vps-multiprotocole",
+      "cat": "vpn",
+      "name": "SCRIPT VPS A MULTIPROTOCOLE",
+      "short": "Script VPS multiprotocole pour vos configurations réseau.",
+      "desc": "Script VPS à multiprotocole pour la configuration de plusieurs protocoles sur votre serveur VPS.",
+      "kind": "fixed",
+      "price": 15000,
+      "icon": "fa-server"
+    },
+    {
+      "id": "telegram-sans-frais",
+      "cat": "formation",
+      "name": "FORMATION RÉCUPÉRATION COMPTE TELEGRAM SANS FRAIS",
+      "short": "Formation : 5 000 XOF. Récupération de votre compte : 2 000 XOF.",
+      "desc": "Choisissez entre la formation Telegram sans frais à 5 000 XOF et l'accompagnement pour récupérer votre propre compte Telegram à 2 000 XOF.",
+      "kind": "options",
+      "options": [
+        {
+          "label": "Formation",
+          "price": 5000
+        },
+        {
+          "label": "Récupération de compte",
+          "price": 2000
+        }
+      ],
+      "icon": "fa-paper-plane"
+    },
+    {
+      "id": "creation-video-ia",
+      "cat": "ia",
+      "name": "FORMATION MOTION VIDÉO+CRÉATION VIDÉO AVEC IA",
+      "short": "Création de vidéos et de publicités avec l'intelligence artificielle.",
+      "desc": "Service de création de vidéos ou de publicités à l'aide de l'intelligence artificielle, au prix de 10 000 XOF.",
+      "kind": "fixed",
+      "price": 10000,
+      "icon": "fa-video"
+    },
+    {
+      "id": "bibliotheque-apk-premium",
+      "cat": "ia",
+      "name": "BIBLIOTHÈQUE D'APK PREMIUM",
+      "short": "Bibliothèque d'applications APK premium.",
+      "desc": "Accès à une bibliothèque d'applications APK premium à 4 000 XOF.",
+      "kind": "fixed",
+      "price": 4000,
+      "icon": "fa-mobile-screen"
+    },
+    {
+      "id": "dark-gpt",
+      "cat": "ia",
+      "name": "DARK GPT",
+      "short": "IA sans restriction — posez n'importe quelle question.",
+      "desc": "Dark GPT à 5000 FCFA. Une intelligence artificielle sans limites qui répond à n'importe quelle question sans restriction. Idéal pour les professionnels cherchant des réponses sans filtre.",
+      "kind": "fixed",
+      "price": 5000,
+      "icon": "fa-robot"
+    },
+    {
+      "id": "bot-telegram",
+      "cat": "formation",
+      "name": "FORMATION BOT TELEGRAM ET HÉBERGEMENT",
+      "short": "Formation complète création et développement de bot Telegram.",
+      "desc": "Formation et création de bot Telegram à 15000 FCFA. Apprenez à créer des bots Telegram puissants de A à Z. Automatisez vos canaux, créez des boutiques, gérez votre communauté.",
+      "kind": "fixed",
+      "price": 15000,
+      "icon": "fa-paper-plane"
+    },
+    {
+      "id": "modif-apps",
+      "cat": "ia",
+      "name": "FORMATION CRACKING ET MODIFICATION D'APPS",
+      "short": "Outil de modification d'applications mobiles.",
+      "desc": "Outil Modificateur d'Applications à 5000 FCFA. Modifiez et personnalisez vos applications mobiles selon vos besoins. Débloquez des fonctionnalités premium, personnalisez l'interface et bien plus.",
+      "kind": "fixed",
+      "price": 5000,
+      "icon": "fa-gear"
+    },
+    {
+      "id": "boost-social-form",
+      "cat": "formation",
+      "name": "FORMATION SUR BOOSTAGE DE COMPTE",
+      "short": "Formation complète stratégie de boostage sur les réseaux sociaux.",
+      "desc": "Formation Boostage de Compte à 15000 FCFA. Maîtrisez toutes les stratégies de croissance sur Instagram, Facebook, TikTok et YouTube. Techniques avancées d'acquisition d'audience et de monétisation.",
+      "kind": "fixed",
+      "price": 15000,
+      "icon": "fa-chart-line"
+    },
+    {
+      "id": "paypal",
+      "cat": "comptes",
+      "name": "COMPTE PAYPAL PROFESSIONNEL",
+      "short": "Compte PayPal vérifié, limites élevées, accepté mondialement.",
+      "desc": "Compte PayPal professionnel entièrement vérifié avec des limites élevées. Accepté dans 200+ pays pour vos transactions en ligne, e-commerce et paiements internationaux.",
+      "kind": "fixed",
+      "price": 5000,
+      "icon": "fa-briefcase"
+    },
+    {
+      "id": "tiktok",
+      "cat": "social",
+      "name": "MONÉTISATION DE COMPTE SOCIAL",
+      "short": "Compte TikTok prêt pour la monétisation, Creator Fund activé.",
+      "desc": "Compte TikTok prêt pour la monétisation via le Creator Fund. Followers actifs, engagement naturel, idéal pour lancer votre carrière créative sur TikTok.",
+      "kind": "fixed",
+      "price": 2500,
+      "icon": "fa-music"
+    },
+    {
+      "id": "whatsapp-bot",
+      "cat": "ia",
+      "name": "DEPLOYEMENT BOT WHATSAPP",
+      "short": "Bot WhatsApp + Formation complète. Automatisez vos messages.",
+      "desc": "Déploiement de Bot WhatsApp professionnel avec formation complète incluse. Automatisez vos messages, configurez des réponses automatiques et faites des envois en masse. Idéal pour entrepreneurs et PME.",
+      "kind": "options",
+      "options": [
+        {
+          "label": "1 mois",
+          "price": 1000
+        },
+        {
+          "label": "2 mois",
+          "price": 2000
+        },
+        {
+          "label": "3 mois",
+          "price": 3000
+        }
+      ],
+      "icon": "fa-comment-dots"
+    },
+    {
+      "id": "numero",
+      "cat": "comptes",
+      "name": "VENTE DE NUMÉRO VIRTUEL ILLIMITÉ 🇱🇷🇲🇫🇬🇧",
+      "short": "Numéro étranger 100% anonyme pour communications confidentielles.",
+      "desc": "Numéro de téléphone virtuel illimité et 100% anonyme pour vos communications confidentielles. Compatible WhatsApp, Telegram, Snapchat. Idéal pour créer des comptes ou préserver votre vie privée.",
+      "kind": "fixed",
+      "price": 6000,
+      "icon": "fa-phone"
+    },
+    {
+      "id": "cybersec",
+      "cat": "formation",
+      "name": "FORMATION HACKING COMPTE (fb,insta,tiktok,what,...)",
+      "short": "Formation en cybersécurité éthique. Techniques avancées.",
+      "desc": "Formation complète en cybersécurité éthique. Apprenez les techniques des hackers pour mieux protéger vos systèmes. Du niveau débutant à expert, avec outils professionnels.",
+      "kind": "fixed",
+      "price": 8000,
+      "icon": "fa-user-secret"
+    },
+    {
+      "id": "boost",
+      "cat": "social",
+      "name": "BOOSTAGE DE COMPTE RÉSEAUX SOCIAUX",
+      "short": "Boostez vos abonnés, likes, vues et commentaires sur tous vos réseaux.",
+      "desc": "Boostez votre présence sur Instagram, Facebook, TikTok et YouTube : abonnés, likes, vues et commentaires. Livraison progressive et naturelle, aucun risque de bannissement. Tarifs à partir de 2000 XOF pour 1000 abonnés, 1500 XOF pour 1000 likes et 500 XOF pour 1000 vues. Commentaires disponibles sur devis, nous contacter.",
+      "kind": "options",
+      "options": [
+        {
+          "label": "1000 Abonnés",
+          "price": 2000
+        },
+        {
+          "label": "1000 Likes",
+          "price": 1500
+        },
+        {
+          "label": "1000 Vues",
+          "price": 500
+        }
+      ],
+      "icon": "fa-arrow-trend-up"
+    },
+    {
+      "id": "netflix",
+      "cat": "streaming",
+      "name": "APPLICATION NETFLIX CRACKER",
+      "short": "Application Netflix Cracker, compatible Android, iOS, PC, Smart TV et tablette.",
+      "desc": "Application Netflix Cracker à 2500 FCFA. Compatible Android, iOS, PC, Smart TV et tablette. Profitez de toutes les séries, films et documentaires en illimité sur vos appareils préférés.",
+      "kind": "fixed",
+      "price": 2500,
+      "icon": "fa-film"
+    },
+    {
+      "id": "formation-trading",
+      "cat": "formation",
+      "name": "FORMATION TRADING SUR MOBILE",
+      "short": "Formation complète trading — Forex, crypto, analyse technique.",
+      "desc": "Formation Trading Complet à 20000 FCFA. Apprenez le trading de A à Z : analyse technique, gestion du risque, stratégies Forex et crypto. Formation adaptée aux débutants comme aux confirmés.",
+      "kind": "fixed",
+      "price": 20000,
+      "icon": "fa-money-bill-trend-up"
+    },
+    {
+      "id": "vpn-formation",
+      "cat": "formation",
+      "name": "FORMATION VPS ET VPN COMPTET",
+      "short": "Formation complète VPN/VPS et infrastructure réseau sécurisée.",
+      "desc": "Formation complète VPN et VPS et infrastructure réseau sécurisée. Apprenez à configurer vos propres serveurs, créer des tunnels VPN et déployer des applications web sécurisées.",
+      "kind": "fixed",
+      "price": 35000,
+      "icon": "fa-globe"
+    },
+    {
+      "id": "iptv",
+      "cat": "streaming",
+      "name": "INSTALLATION IPTV ILLIMITÉ SUR MOBILE ET TV",
+      "short": "Des milliers de chaînes du monde entier en HD/4K.",
+      "desc": "Accédez à plus de 5000 chaînes télévisées du monde entier en HD et 4K. Films, séries, sport en direct, chaînes africaines et internationales. Compatible Android, Smart TV, PC et tablette.",
+      "kind": "fixed",
+      "price": 7000,
+      "icon": "fa-tv"
+    },
+    {
+      "id": "formation-web",
+      "cat": "formation",
+      "name": "FORMATION CRÉATION SITE VITRINE PRO",
+      "short": "HTML, CSS, WordPress, e-commerce — formation complète.",
+      "desc": "Formation complète création de site web. Du HTML/CSS aux sites WordPress professionnels avec boutique e-commerce WooCommerce, SEO et référencement naturel inclus.",
+      "kind": "fixed",
+      "price": 10000,
+      "icon": "fa-laptop-code"
+    },
+    {
+      "id": "telegram",
+      "cat": "comptes",
+      "name": "SOUSCRIPTION COMPTE TELEGRAM PREMIUM",
+      "short": "Telegram Premium : fichiers 4GB, stories exclusives, sans pubs.",
+      "desc": "Telegram Premium avec toutes les fonctionnalités exclusives. Envoi de fichiers jusqu'à 4GB, stories et emoji premium, sans publicités et vitesse de téléchargement boostée.",
+      "kind": "options",
+      "options": [
+        {
+          "label": "1 Semaine",
+          "price": 1500
+        },
+        {
+          "label": "1 Mois",
+          "price": 3500
+        }
+      ],
+      "icon": "fa-paper-plane"
+    },
+    {
+      "id": "adblock",
+      "cat": "ia",
+      "name": "BLOQUE PUBLICITÉ SUR MOBILE",
+      "short": "Solution blocage publicités sur tous vos appareils.",
+      "desc": "Solution complète de blocage des publicités sur tous vos appareils. Plus de pubs intrusives, navigation plus rapide, économies de données mobiles et protection contre les malwares.",
+      "kind": "fixed",
+      "price": 1000,
+      "icon": "fa-ban"
+    },
+    {
+      "id": "v2ray",
+      "cat": "vpn",
+      "name": "APPLICATION POUR AVOIR DES COMPTES VLESS, VMESS, ET TROJAN ILLIMITÉ",
+      "short": "Comptes VLESS/VMess/Trojan illimités, navigation ultra-sécurisée.",
+      "desc": "Comptes VLESS, VMess et Trojan illimités pour une navigation ultra-sécurisée et anonyme. Contournez toutes les restrictions géographiques avec les protocoles VPN les plus avancés du marché.",
+      "kind": "fixed",
+      "price": 3500,
+      "icon": "fa-lock"
+    },
+    {
+      "id": "vpn-revendeur",
+      "cat": "vpn",
+      "name": "COMPTE REVENDEUR SLOWDNS/VLESS",
+      "short": "Compte revendeur SlowDNS OU VLESS premium. Revendez et gagnez.",
+      "desc": "Compte revendeur SlowDNS premium pour créer votre propre business. Panneau de gestion clients inclus, marges bénéficiaires élevées et support technique prioritaire. Formation business incluse.",
+      "kind": "options",
+      "options": [
+        {
+          "label": "20 Utilisateurs",
+          "price": 3500
+        },
+        {
+          "label": "45 Utilisateurs",
+          "price": 7000
+        }
+      ],
+      "icon": "fa-shield-halved"
+    },
+    {
+      "id": "vps-vierge",
+      "cat": "vpn",
+      "name": "SERVEUR VPS VIERGE",
+      "short": "Serveur VPS vierge, prêt à configurer selon vos besoins.",
+      "desc": "VPS Vierge à 6000 FCFA. Serveur privé virtuel entièrement vierge prêt à déployer. Idéal pour héberger vos sites, bots, VPN ou applications. Accès root complet, IP dédiée, bande passante illimitée.",
+      "kind": "fixed",
+      "price": 6000,
+      "icon": "fa-server"
+    },
+    {
+      "id": "panel-vps",
+      "cat": "vpn",
+      "name": "SOUSCRIPTION PANEL VPS PRO MULTIPROTOCOLE",
+      "short": "Panel VPS professionnel multiprotocole. Gérez vos clients, connexions et services VPN depuis une interface unique, rapide et intuitive.",
+      "desc": "Prenez le contrôle de votre activité VPN avec notre panel VPS professionnel multiprotocole.\n\n• Gestion centralisée des comptes clients.\n• Création, renouvellement et suspension des accès.\n• Surveillance du trafic et des utilisateurs connectés.\n• Prise en charge de plusieurs protocoles VPN.\n• Compatibilité Debian et Ubuntu.\n• Administration simplifiée et automatisée.\n\nUne solution conçue pour les revendeurs VPN, administrateurs et professionnels exigeants.",
+      "kind": "fixed",
+      "price": 10000,
+      "icon": "fa-cloud",
+      "features": [
+        {
+          "icon": "fa-phone",
+          "label": "Compatible sur mobile"
+        },
+        {
+          "icon": "fa-cloud",
+          "label": "Serveur efficace"
+        },
+        {
+          "icon": "fa-network-wired",
+          "label": "Trafic illimité"
+        },
+        {
+          "icon": "fa-satellite-dish",
+          "label": "Débit haut game"
+        }
+      ],
+      "image_url": "https://auth.rhaffservice.com/media/products/panel-vps-09c85425-79b3-4e9f-a6ea-be5bcee3922a.webp",
+      "repository_image": "catalog-media/product-panel-vps.webp"
+    },
+    {
+      "id": "formation-vps-vpn",
+      "cat": "formation",
+      "name": "FORMATION VPS ET VPN COMPTET 2E MODEL",
+      "short": "Créez et gérez vos propres comptes VPN premium (V2Ray, SSH, Trojan) sur VPS, 3x moins cher qu'un abonnement VPS.",
+      "desc": "Fini les abonnements VPS chers ! Formation vidéo complète et détaillée, de A à Z : de la création du VPS jusqu'à la configuration sur les applications VPN. Apprenez la méthode pour créer et gérer facilement vos propres comptes premium V2Ray, SSH, Trojan et bien d'autres pour le freesurf. Que vous soyez passionné, débutant, amateur ou pro, cette formation est faite pour vous.",
+      "kind": "fixed",
+      "price": 8000,
+      "icon": "fa-graduation-cap"
+    },
+    {
+      "id": "outil-decryptage-vpn",
+      "cat": "vpn",
+      "name": "OUTIL DE DÉCRYPTAGE FICHIER VPN",
+      "short": "Outil pratique pour décrypter facilement vos fichiers de configuration VPN.",
+      "desc": "Outil de décryptage des fichiers VPN à 4000 FCFA. Permet de décrypter rapidement et facilement vos fichiers de configuration VPN pour en récupérer le contenu. Simple d'utilisation, livraison rapide après commande.",
+      "kind": "fixed",
+      "price": 6000,
+      "icon": "fa-unlock"
+    },
+    {
+      "id": "ia-tools-pro",
+      "cat": "ia",
+      "name": "ABONNEMENT D'OUTILS ET DIVERS",
+      "short": "Choisissez votre abonnement et demandez un devis via WhatsApp.",
+      "desc": "Abonnements IA, création, musique, streaming et licences Windows : choisissez vos outils et contactez-nous sur WhatsApp. Tarifs et disponibilités à confirmer.",
+      "kind": "quote",
+      "options": [
+        {
+          "label": "Netflix"
+        },
+        {
+          "label": "Claude Pro"
+        },
+        {
+          "label": "ChatGPT Plus"
+        },
+        {
+          "label": "SuperGrok"
+        },
+        {
+          "label": "Canva Pro"
+        },
+        {
+          "label": "Clé Windows 10"
+        },
+        {
+          "label": "Clé Windows 11"
+        },
+        {
+          "label": "Suno Pro"
+        },
+        {
+          "label": "Gamma Pro"
+        },
+        {
+          "label": "Perplexity AI Pro"
+        },
+        {
+          "label": "Google AI Pro"
+        },
+        {
+          "label": "Crunchyroll"
+        },
+        {
+          "label": "Spotify Premium"
+        }
+      ],
+      "icon": "fa-toolbox"
+    }
+  ]
+}
