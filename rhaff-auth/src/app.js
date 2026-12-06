@@ -524,6 +524,15 @@ async function financialRateV10(env,userId,scope,max){
 function financeOriginV10(request){return ['https://rhaffservice.com','https://www.rhaffservice.com'].includes(request.headers.get('Origin'));}
 async function attemptRefV10(body,userId,prefix){if(body.request_id===undefined)return null;if(typeof body.request_id!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.request_id))return false;return prefix+(await sha256Hex(userId+'\0'+body.request_id.toLowerCase())).slice(0,40);}
 
+// Local checkout window. Keep the provider status untouched for late reconciliation.
+const CHECKOUT_WINDOW_SECONDS = 300;
+function checkoutExpires(p){return Number(p?.expires_at)||0;}
+function activeCheckout(p){return p?.status==='pending'&&Boolean(p.checkout_url)&&checkoutExpires(p)>Math.floor(Date.now()/1000);}
+const CHECKOUT_EXPIRY_SQL="CAST(strftime('%s',created_at) AS INTEGER)+"+CHECKOUT_WINDOW_SECONDS;
+async function matchingCheckout(env,userId,productName,amount,kind){
+ return env.DB.prepare(`SELECT *,${CHECKOUT_EXPIRY_SQL} AS expires_at FROM app_payments WHERE user_id=? AND product_name=? AND amount=? AND payment_kind=? AND status IN ('creating','pending') AND ${CHECKOUT_EXPIRY_SQL}>CAST(strftime('%s','now') AS INTEGER) ORDER BY created_at DESC,reference DESC LIMIT 1`).bind(userId,productName,amount,kind).first();
+}
+function checkoutReply(p){return json({success:true,checkout_url:p.checkout_url,payment_reference:p.reference,status:'pending',amount:p.amount,currency:'XOF',expires_at:checkoutExpires(p)});}
 async function handlePaymentStart(request, env, auth) {
   const gate = await requireSession(request, auth);
   if (gate.response) return gate.response;
@@ -547,11 +556,16 @@ async function handlePaymentStart(request, env, auth) {
 
   const attempt=await attemptRefV10(body,gate.session.user.id,'RHAFF-V10-');if(attempt===false)return json({error:'invalid_request_id'},400);
   const reference = attempt||`RHAFF-${Date.now()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+  const userId=gate.session.user.id;
+  // Preserve request idempotency even when an attempt has expired.
+  const previous=await env.DB.prepare(`SELECT *,${CHECKOUT_EXPIRY_SQL} AS expires_at FROM app_payments WHERE reference=? AND user_id=?`).bind(reference,userId).first();
+  if(previous){if(previous.product_name!==productName||Number(previous.amount)!==amount||previous.payment_kind!==paymentKind)return json({error:'request_id_conflict'},409);if(activeCheckout(previous))return checkoutReply(previous);return json({error:previous.status==='pending'&&checkoutExpires(previous)<=Math.floor(Date.now()/1000)?'payment_expired':'payment_attempt_exists',message:'Cette demande existe déjà. Vérifiez son état avant de réessayer.'},409);}
+  // The single INSERT statement serializes concurrent requests, even from different tabs.
   const inserted=await env.DB.prepare(
     `INSERT INTO app_payments(reference,user_id,product_name,amount,payment_kind,status,provider)
-     VALUES(?,?,?,?,?,'creating',?) ON CONFLICT(reference) DO NOTHING`,
-  ).bind(reference, gate.session.user.id, productName, amount, paymentKind,provider).run();
-  if(!inserted.meta?.changes){const p=await env.DB.prepare('SELECT * FROM app_payments WHERE reference=? AND user_id=?').bind(reference,gate.session.user.id).first();if(!p||p.product_name!==productName||Number(p.amount)!==amount||p.payment_kind!==paymentKind)return json({error:'request_id_conflict'},409);if(p.status==='pending'&&p.checkout_url)return json({success:true,checkout_url:p.checkout_url,payment_reference:reference,status:p.status,amount,currency:'XOF'});return json({error:'payment_attempt_exists',message:'Cette demande existe déjà. Vérifiez son état avant de réessayer.'},409);}
+     SELECT ?,?,?,?,?,'creating',? WHERE NOT EXISTS(SELECT 1 FROM app_payments WHERE user_id=? AND product_name=? AND amount=? AND payment_kind=? AND status IN ('creating','pending') AND ${CHECKOUT_EXPIRY_SQL}>CAST(strftime('%s','now') AS INTEGER)) ON CONFLICT(reference) DO NOTHING`,
+  ).bind(reference,userId,productName,amount,paymentKind,provider,userId,productName,amount,paymentKind).run();
+  if(!inserted.meta?.changes){const same=await env.DB.prepare(`SELECT *,${CHECKOUT_EXPIRY_SQL} AS expires_at FROM app_payments WHERE reference=? AND user_id=?`).bind(reference,userId).first();if(same&&(same.product_name!==productName||Number(same.amount)!==amount||same.payment_kind!==paymentKind))return json({error:'request_id_conflict'},409);const p=same||await matchingCheckout(env,userId,productName,amount,paymentKind);if(activeCheckout(p))return checkoutReply(p);return json({error:'payment_attempt_exists',message:'Paiement en cours de création. Réessayez dans quelques secondes.'},409);}
 
 
   try {
@@ -567,14 +581,9 @@ async function handlePaymentStart(request, env, auth) {
       `UPDATE app_payments SET provider_id=?,checkout_url=?,status='pending',updated_at=CURRENT_TIMESTAMP
        WHERE reference=?`,
     ).bind(String(remote.id), String(remote.checkout_url), reference).run();
-    return json({
-      success: true,
-      checkout_url: remote.checkout_url,
-      payment_reference: reference,
-      status: "pending",
-      amount,
-      currency: "XOF",
-    });
+    const p=await env.DB.prepare(`SELECT *,${CHECKOUT_EXPIRY_SQL} AS expires_at FROM app_payments WHERE reference=? AND user_id=?`).bind(reference,userId).first();
+    if(!activeCheckout(p))return json({error:'payment_expired',message:'Délai de paiement expiré.'},409);
+    return checkoutReply(p);
   } catch (error) {
     await env.DB.prepare(
       "UPDATE app_payments SET status='failed',updated_at=CURRENT_TIMESTAMP WHERE reference=?",
@@ -599,13 +608,10 @@ async function handlePaymentStatus(request, env, auth) {
       console.warn("Payment sync failed", error instanceof Error ? error.message : error);
     }
   }
-  return json({
-    payment_reference: payment.reference,
-    status: payment.status,
-    product_name: payment.product_name,
-    amount: payment.amount,
-    payment_kind: payment.payment_kind,
-  });
+  const window=await env.DB.prepare(`SELECT ${CHECKOUT_EXPIRY_SQL} AS expires_at FROM app_payments WHERE reference=? AND user_id=?`).bind(reference,gate.session.user.id).first();
+  const expires_at=Number(window?.expires_at)||0;
+  const expired=['creating','pending'].includes(payment.status)&&expires_at<=Math.floor(Date.now()/1000);
+  return json({payment_reference:payment.reference,status:expired?'expired':payment.status,product_name:payment.product_name,amount:payment.amount,payment_kind:payment.payment_kind,expires_at,...(activeCheckout({...payment,expires_at})?{checkout_url:payment.checkout_url}:{})});
 }
 
 async function handleWebhook(request, env) {
@@ -635,8 +641,15 @@ async function handleAlphaWebhook(request,env){
   return json({ok:true,reconciliation:result});
 }
 // Keep the original provider on every transaction; switching only affects new checkouts.
-let alphaCursor='';
-export async function pollAlphaV4(env){if(!alphaReady(env))return;const rows=(await env.DB.prepare("SELECT * FROM app_payments WHERE provider='alphapay' AND status='pending' AND provider_id IS NOT NULL AND reference>? ORDER BY reference LIMIT 10").bind(alphaCursor).all()).results||[];if(!rows.length)alphaCursor='';for(const p of rows){alphaCursor=p.reference;try{await syncPayment(env,p);}catch{console.warn('AlphaPay payment reconciliation unconfirmed');}}}
+const paymentPollCursor={alphapay:'',saspay:''};
+export async function pollAlphaV4(env){
+ for(const provider of ['alphapay','saspay']){
+  if(provider==='alphapay'?!alphaReady(env):!env.SASPAY_SECRET_KEY)continue;
+  const rows=(await env.DB.prepare("SELECT * FROM app_payments WHERE provider=? AND status='pending' AND provider_id IS NOT NULL AND reference>? ORDER BY reference LIMIT 10").bind(provider,paymentPollCursor[provider]).all()).results||[];
+  if(!rows.length)paymentPollCursor[provider]='';
+  for(const p of rows){paymentPollCursor[provider]=p.reference;try{await syncPayment(env,p);}catch{console.warn(provider+' payment reconciliation unconfirmed');}}
+ }
+}
 async function handleWallet(request, env, auth) {
   const gate = await requireSession(request, auth);
   if (gate.response) return gate.response;
@@ -652,7 +665,9 @@ async function handleOrders(request, env, auth) {
     `SELECT o.ref,o.product_name,o.amount,o.status,COALESCE(p.provider,o.payment_source) payment_source,o.created_at
      FROM app_orders o LEFT JOIN app_payments p ON p.reference=o.ref WHERE o.user_id=? ORDER BY o.created_at DESC LIMIT 30`,
   ).bind(gate.session.user.id).all();
-  return json({ orders: rows.results || [] });
+  const pending=await env.DB.prepare(`SELECT reference AS ref,product_name,amount,payment_kind,'pending' AS status,provider AS payment_source,created_at,${CHECKOUT_EXPIRY_SQL} AS expires_at FROM app_payments WHERE user_id=? AND status='pending' AND checkout_url IS NOT NULL AND ${CHECKOUT_EXPIRY_SQL}>CAST(strftime('%s','now') AS INTEGER) ORDER BY created_at DESC LIMIT 30`).bind(gate.session.user.id).all();
+  const recharges=await env.DB.prepare("SELECT reference AS ref,product_name,amount,payment_kind,'recharged' AS status,provider AS payment_source,created_at FROM app_payments WHERE user_id=? AND payment_kind='recharge' AND status='paid' ORDER BY created_at DESC LIMIT 30").bind(gate.session.user.id).all();
+  return json({ orders: rows.results || [], pending_payments:pending.results||[], paid_recharges:recharges.results||[] });
 }
 
 async function handlePayFromBalance(request, env, auth) {
@@ -675,8 +690,9 @@ async function handlePayFromBalance(request, env, auth) {
   try {
     await env.DB.prepare(
       `INSERT INTO app_orders(user_id,ref,product_name,amount,status,payment_source)
-       VALUES(?,?,?,?,'paid','balance')`,
-    ).bind(gate.session.user.id, ref, productName, amount).run();
+       SELECT ?,?,?,?,'paid','balance' WHERE NOT EXISTS(SELECT 1 FROM app_payments WHERE user_id=? AND product_name=? AND amount=? AND payment_kind='purchase' AND status IN ('creating','pending') AND ${CHECKOUT_EXPIRY_SQL}>CAST(strftime('%s','now') AS INTEGER))`,
+    ).bind(gate.session.user.id, ref, productName, amount,gate.session.user.id,productName,amount).run();
+    const completed=await env.DB.prepare('SELECT ref FROM app_orders WHERE ref=? AND user_id=?').bind(ref,gate.session.user.id).first();if(!completed)return json({error:'payment_pending',message:'Un paiement est déjà en attente.'},409);
   } catch (error) {
     const existing=await replay();if(existing)return existing;
     const message = String(error instanceof Error ? error.message : error);
