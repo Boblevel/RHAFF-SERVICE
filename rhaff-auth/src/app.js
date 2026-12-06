@@ -515,9 +515,20 @@ async function reconcilePending(env, limit = 50, provider = 'saspay') {
   return { checked, paid, failed, errors };
 }
 
+// Per-account, atomic rate limit. Separate hashed namespaces from Anita's existing counters.
+async function financialRateV10(env,userId,scope,max){
+  const key=await sha256Hex('rhaff:v10:'+scope+':'+userId),now=Math.floor(Date.now()/1000),windowStart=now-now%60;
+  const row=await env.DB.prepare(`INSERT INTO app_ai_rate_limits(rate_key,window_start,request_count) VALUES(?,?,1) ON CONFLICT(rate_key) DO UPDATE SET request_count=CASE WHEN window_start=excluded.window_start THEN request_count+1 ELSE 1 END,window_start=excluded.window_start RETURNING request_count`).bind(key,windowStart).first();
+  if(Number(row?.request_count)>max){signal(env,userId,'financial_rate_limit');return false;}return Boolean(row);
+}
+function financeOriginV10(request){return ['https://rhaffservice.com','https://www.rhaffservice.com'].includes(request.headers.get('Origin'));}
+async function attemptRefV10(body,userId,prefix){if(body.request_id===undefined)return null;if(typeof body.request_id!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.request_id))return false;return prefix+(await sha256Hex(userId+'\0'+body.request_id.toLowerCase())).slice(0,40);}
+
 async function handlePaymentStart(request, env, auth) {
   const gate = await requireSession(request, auth);
   if (gate.response) return gate.response;
+  if(!financeOriginV10(request))return json({error:"origin_not_allowed"},403);
+  if(!(await financialRateV10(env,gate.session.user.id,"checkout",12)))return json({error:"rate_limited",message:"Trop de tentatives. Réessayez dans une minute."},429,{"Retry-After":"60"});
   const body = await readJson(request);
   const paymentKind = body.payment_kind === "recharge" ? "recharge" : "purchase";
   const purchase = paymentKind === "purchase" ? await resolvePurchaseItems(body.items, env) : null;
@@ -534,11 +545,14 @@ async function handlePaymentStart(request, env, auth) {
   if(provider==='alphapay'&&!alphaReady(env)||provider==='saspay'&&!env.SASPAY_SECRET_KEY)return json({error:"payment_not_configured"},503);
   if(provider==='alphapay'&&amount<200)return json({error:"payment_minimum",message:"Minimum AlphaPay : 200 FCFA."},400);
 
-  const reference = `RHAFF-${Date.now()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
-  await env.DB.prepare(
+  const attempt=await attemptRefV10(body,gate.session.user.id,'RHAFF-V10-');if(attempt===false)return json({error:'invalid_request_id'},400);
+  const reference = attempt||`RHAFF-${Date.now()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+  const inserted=await env.DB.prepare(
     `INSERT INTO app_payments(reference,user_id,product_name,amount,payment_kind,status,provider)
-     VALUES(?,?,?,?,?,'creating',?)`,
+     VALUES(?,?,?,?,?,'creating',?) ON CONFLICT(reference) DO NOTHING`,
   ).bind(reference, gate.session.user.id, productName, amount, paymentKind,provider).run();
+  if(!inserted.meta?.changes){const p=await env.DB.prepare('SELECT * FROM app_payments WHERE reference=? AND user_id=?').bind(reference,gate.session.user.id).first();if(!p||p.product_name!==productName||Number(p.amount)!==amount||p.payment_kind!==paymentKind)return json({error:'request_id_conflict'},409);if(p.status==='pending'&&p.checkout_url)return json({success:true,checkout_url:p.checkout_url,payment_reference:reference,status:p.status,amount,currency:'XOF'});return json({error:'payment_attempt_exists',message:'Cette demande existe déjà. Vérifiez son état avant de réessayer.'},409);}
+
 
   try {
     const remote = await (provider==='alphapay'?createAlphaCheckout:createSasPayCheckout)(env, {
@@ -546,8 +560,8 @@ async function handlePaymentStart(request, env, auth) {
       amount,
       product_name: productName,
       payment_kind: paymentKind,
-      customer_name: cleanText(body.customer_name || gate.session.user.name || gate.session.user.email, 120),
-      customer_email: cleanText(body.customer_email || gate.session.user.email, 200),
+      customer_name: cleanText(gate.session.user.name || gate.session.user.email, 120),
+      customer_email: cleanText(gate.session.user.email, 200),
     });
     await env.DB.prepare(
       `UPDATE app_payments SET provider_id=?,checkout_url=?,status='pending',updated_at=CURRENT_TIMESTAMP
@@ -645,6 +659,8 @@ async function handlePayFromBalance(request, env, auth) {
   if(paymentMode(env)==='disabled')return json({error:"payments_disabled",message:"Les paiements sont temporairement suspendus."},503);
   const gate = await requireSession(request, auth);
   if (gate.response) return gate.response;
+  if(!financeOriginV10(request))return json({error:"origin_not_allowed"},403);
+  if(!(await financialRateV10(env,gate.session.user.id,"balance",12)))return json({error:"rate_limited",message:"Trop de tentatives. Réessayez dans une minute."},429,{"Retry-After":"60"});
   const body = await readJson(request);
   const purchase = await resolvePurchaseItems(body.items, env);
   const amount = purchase?.amount || null;
@@ -652,13 +668,17 @@ async function handlePayFromBalance(request, env, auth) {
   if (!amount || !productName) return json({ error: "invalid_order" }, 400);
   if ((purchase.revision > 0 || body.amount !== undefined) && Number(body.amount) !== purchase.amount) { signal(env, gate.session.user.id, "price_mismatch"); return json({ error: "catalog_price_changed", message: "Tarif modifié. Actualisez le catalogue avant de payer." }, 409); }
   await ensureWallet(env, gate.session.user.id);
-  const ref = `RHAFF-SOLDE-${Date.now()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+  const attempt=await attemptRefV10(body,gate.session.user.id,'RHAFF-SOLDE-V10-');if(attempt===false)return json({error:'invalid_request_id'},400);
+  const ref = attempt||`RHAFF-SOLDE-${Date.now()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+  const replay=async()=>{if(!attempt)return null;const o=await env.DB.prepare("SELECT product_name,amount,status FROM app_orders WHERE ref=? AND user_id=? AND payment_source='balance'").bind(ref,gate.session.user.id).first();if(!o)return null;if(!['paid','delivered'].includes(o.status))return json({error:'payment_attempt_exists'},409);if(o.product_name!==productName||Number(o.amount)!==amount)return json({error:'request_id_conflict'},409);const w=await env.DB.prepare('SELECT balance FROM app_wallets WHERE user_id=?').bind(gate.session.user.id).first();return json({success:true,ref,balance:Number(w?.balance||0),product_name:productName,amount});};
+  const previous=await replay();if(previous)return previous;
   try {
     await env.DB.prepare(
       `INSERT INTO app_orders(user_id,ref,product_name,amount,status,payment_source)
        VALUES(?,?,?,?,'paid','balance')`,
     ).bind(gate.session.user.id, ref, productName, amount).run();
   } catch (error) {
+    const existing=await replay();if(existing)return existing;
     const message = String(error instanceof Error ? error.message : error);
     if (message.includes("INSUFFICIENT_BALANCE")) return json({ error: "insufficient_balance" }, 409);
     throw error;
@@ -676,6 +696,8 @@ async function handlePayFromBalance(request, env, auth) {
 async function handleWithdrawal(request, env, auth) {
   const gate = await requireSession(request, auth);
   if (gate.response) return gate.response;
+  if(!financeOriginV10(request))return json({error:"origin_not_allowed"},403);
+  if(!(await financialRateV10(env,gate.session.user.id,"withdrawal",5)))return json({error:"rate_limited",message:"Trop de tentatives. Réessayez dans une minute."},429,{"Retry-After":"60"});
   const body = await readJson(request);
   const amount = positiveInt(body.amount, 500, 5_000_000);
   if (!amount) return json({ error: "invalid_amount" }, 400);
@@ -729,6 +751,7 @@ async function handleSupport(request, env, auth) {
   const wantsAgent=body.requestAgent===true||wantsHumanV9(content);
   let messageId,revision,mode;
   db.exec('BEGIN IMMEDIATE');try{
+    if(body.requestAgent===true&&state().state==='human'){db.exec('COMMIT');return json({success:true,state:'human'},201);}
     messageId=Number(db.prepare("INSERT INTO app_support_messages(user_id,role,content) VALUES(?,'user',?)").run(id,content).lastInsertRowid);
     if(wantsAgent&&state().state!=='human'){
       db.prepare('DELETE FROM app_v8_joined WHERE user_id=?').run(id);

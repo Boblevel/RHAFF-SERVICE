@@ -37,6 +37,7 @@ function addCors(response, origin) {
   headers.set("Cache-Control", "no-store");
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("Referrer-Policy", "no-referrer");
+  headers.set("X-Frame-Options", "DENY");
   if (origin && SITE_ORIGINS.has(origin)) {
     headers.set("Access-Control-Allow-Origin", origin);
     headers.set("Access-Control-Allow-Credentials", "true");
@@ -326,6 +327,8 @@ export default {
     const isAppApi = url.pathname.startsWith("/api/app/") || url.pathname.startsWith("/api/payments/");
 
     if (isWebhook || isMedia || isAppApi) {
+      // Browser mutations must originate from the site. Provider webhooks remain signature-verified.
+      if(isAppApi && request.method !== 'GET' && request.method !== 'HEAD' && (!origin || !SITE_ORIGINS.has(origin))) return json({error:'origin_not_allowed'},403);
       if (!isWebhook && !isMedia && !isAllowedOrigin(origin)) {
         return json({ error: "origin_not_allowed" }, 403);
       }
