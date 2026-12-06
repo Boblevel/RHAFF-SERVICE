@@ -42,7 +42,7 @@ export async function handleOperations(request,env,auth,url){
   }
   if(path==='/api/app/delivery-download'&&method==='GET'){
     const id=url.searchParams.get('id');if(!validId(id))return err('not_found',404);
-    const d=db.prepare('SELECT d.filename,d.payload,d.file_key,d.expires_at,d.purged,d.bytes FROM app_order_deliveries d JOIN app_orders o ON o.id=d.order_id WHERE d.id=? AND o.user_id=? AND o.status IN (\'paid\',\'delivered\')').get(id,u.id);
+    const d=db.prepare('SELECT d.filename,COALESCE(d.payload,CASE WHEN d.purged=0 THEN a.payload END) payload,d.file_key,d.expires_at,d.purged,d.bytes FROM app_order_deliveries d JOIN app_orders o ON o.id=d.order_id LEFT JOIN app_auto_links l ON l.delivery_id=d.id LEFT JOIN app_auto_assets a ON a.id=l.asset_id WHERE d.id=? AND o.user_id=? AND o.status IN (\'paid\',\'delivered\')').get(id,u.id);
     if(!d||!d.filename)return err('not_found',404);
     return deliveryResponse(env,d);
   }

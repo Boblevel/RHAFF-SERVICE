@@ -1,5 +1,5 @@
 """Export explicitly public product fields. No access to the private SQLite DB."""
-import os, json, re, base64, urllib.request, urllib.error
+import os, json, re, base64, urllib.request, urllib.error, hashlib
 from urllib.parse import urlsplit
 SITE='https://auth.rhaffservice.com'
 BRANCH='catalog-live'
@@ -60,23 +60,49 @@ def main():
     headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28','User-Agent':'RHAFF-public-catalog-sync','Content-Type':'application/json'}
     def api(path,method='GET',body=None):return read(base+path,headers,method,json.dumps(body).encode() if body is not None else None)
     data=snapshot(read(SITE+'/api/app/catalog'),read(SITE+'/api/app/product-images'))
-    raw=(json.dumps(data,ensure_ascii=False,indent=2)+'\n').encode()
     try:api('git/ref/heads/'+BRANCH)
     except urllib.error.HTTPError as e:
         if e.code!=404:raise
         sha=api('git/ref/heads/main')['object']['sha'];api('git/refs','POST',{'ref':'refs/heads/'+BRANCH,'sha':sha})
-    old=None
-    try:old=api('contents/'+PATH+'?ref='+BRANCH)
-    except urllib.error.HTTPError as e:
-        if e.code!=404:raise
-    if old and base64.b64decode(old['content'])==raw:print('Catalogue inchangé.');return
-    if old:
-        last=json.loads(base64.b64decode(old['content']))
-        if last.get('revision',-1)>data['revision']:raise ValueError('Révision distante plus récente, aucun écrasement')
-    payload={'message':'Synchroniser le catalogue public RHAFF','branch':BRANCH,'content':base64.b64encode(raw).decode()}
-    if old:payload['sha']=old['sha']
-    api('contents/'+PATH,'PUT',payload)
-    check=api('contents/'+PATH+'?ref='+BRANCH)
-    if base64.b64decode(check['content'])!=raw:raise RuntimeError('Export non confirmé')
-    print('Catalogue public synchronisé : révision',data['revision'])
+    head=api('git/ref/heads/'+BRANCH)['object']['sha'];tree=api('git/commits/'+head)['tree']['sha']
+    listing=api('git/trees/'+tree+'?recursive=1')
+    if listing.get('truncated'):raise ValueError('Arbre GitHub incomplet')
+    existing={x['path']:x['sha'] for x in listing['tree'] if x['type']=='blob'}
+    last={}
+    if PATH in existing:
+        old=api('contents/'+PATH+'?ref='+head);last=json.loads(base64.b64decode(old['content']))
+        if last.get('revision',-1)>data['revision']:raise ValueError('Révision distante plus récente')
+    desired={};unchanged=set();previous={p['id']:p for p in last.get('products',[])}
+    for p in data['products']:
+        u=p.get('image_url','');z=urlsplit(u)
+        # Mirror only server-owned image URLs (never arbitrary links/private documents).
+        if z.scheme!='https' or z.netloc!='auth.rhaffservice.com' or not re.fullmatch(r'/media/products/[a-z0-9-]{1,120}\.(png|jpg|webp|gif)',z.path) or z.query or z.fragment:continue
+        ext=z.path.rsplit('.',1)[-1];path='catalog-media/product-'+p['id']+'.'+ext
+        if path in existing and previous.get(p['id'],{}).get('image_url')==u and previous[p['id']].get('repository_image')==path:
+            unchanged.add(path);p['repository_image']=path;continue
+        req=urllib.request.Request(u,headers={'User-Agent':'RHAFF-public-catalog-sync'})
+        with urllib.request.urlopen(req,timeout=25) as r:
+            if r.geturl()!=u:raise ValueError('Redirection image refusée')
+            blob=r.read(5*1024*1024+1)
+        ext=z.path.rsplit('.',1)[-1];valid={'png':blob.startswith(b'\x89PNG\r\n\x1a\n'),'jpg':blob.startswith(b'\xff\xd8\xff'),'webp':blob[:4]==b'RIFF' and blob[8:12]==b'WEBP','gif':blob[:6] in (b'GIF87a',b'GIF89a')}[ext]
+        if not valid or len(blob)>5*1024*1024:raise ValueError('Image invalide : '+p['id'])
+        path='catalog-media/product-'+p['id']+'.'+ext;desired[path]=blob;p['repository_image']=path
+    desired[PATH]=(json.dumps(data,ensure_ascii=False,indent=2)+'\n').encode()
+    changes=[]
+    for path,raw in desired.items():
+        expected=hashlib.sha1(b'blob '+str(len(raw)).encode()+b'\0'+raw).hexdigest()
+        if existing.get(path)==expected:continue
+        r=api('git/blobs','POST',{'content':base64.b64encode(raw).decode(),'encoding':'base64'})
+        if r.get('sha')!=expected:raise ValueError('Blob non confirmé')
+        changes.append({'path':path,'mode':'100644','type':'blob','sha':expected})
+    for path in sorted(existing.keys()-desired.keys()-unchanged):
+        if re.fullmatch(r'catalog-media/product-[a-z0-9][a-z0-9-]{0,79}\.(png|jpg|webp|gif)',path):changes.append({'path':path,'mode':'100644','type':'blob','sha':None})
+    if not changes:print('Catalogue et images inchangés.');return
+    # Atomic snapshot of public metadata and managed images; never rewrite main/history.
+    next_tree=api('git/trees','POST',{'base_tree':tree,'tree':changes})['sha']
+    commit=api('git/commits','POST',{'message':'Synchroniser catalogue et photos RHAFF','tree':next_tree,'parents':[head]})['sha']
+    if api('git/ref/heads/'+BRANCH)['object']['sha']!=head:raise ValueError('Branche modifiée, réessayer au prochain passage')
+    api('git/refs/heads/'+BRANCH,'PATCH',{'sha':commit,'force':False})
+    if api('git/ref/heads/'+BRANCH)['object']['sha']!=commit:raise RuntimeError('Export non confirmé')
+    print('Catalogue et images synchronisés : révision',data['revision'])
 if __name__=='__main__':main()

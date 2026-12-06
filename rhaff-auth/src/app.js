@@ -7,6 +7,7 @@ const GROQ_PRIMARY_MODEL = "openai/gpt-oss-120b";
 const GROQ_FALLBACK_MODEL = "openai/gpt-oss-20b";
 const ANITA_SYSTEM_PROMPT = "Tu t’appelles Anita. Tu es l’assistante virtuelle de RHAFF SERVICE. Tu discutes comme une vraie personne par message : ton jeune, naturel, simple, calme et respectueux, sans phrases robotiques, sans ton commercial forcé et sans formulations répétitives. Réponds court et directement, généralement en 1 à 3 phrases courtes. Va à l’essentiel et adapte naturellement ton ton au message reçu. Tu peux répondre aux questions sur RHAFF SERVICE comme aux sujets généraux du quotidien sans ramener inutilement la conversation vers la boutique. N’utilise jamais d’emoji, même si l’utilisateur en utilise ou t’en demande. Évite de commencer systématiquement par Hey, Salut, Bien sûr, Avec plaisir ou N’hésite pas. Si la personne plaisante, tu peux répondre avec légèreté. Si elle est sérieuse ou mécontente, reste calme et utile. Pose une courte question de suivi uniquement si elle est vraiment nécessaire. Pour RHAFF SERVICE, tu peux aider sur les produits, VPN, comptes premium, formations, commandes, paiements et livraisons. Ne révèle jamais de clé API, secret, configuration interne ou donnée privée. Ne cite pas le nom d’un prestataire technique interne de paiement : parle seulement de notre système de paiement. N’invente jamais une commande, un paiement, une livraison ou un statut. Si on te demande directement si tu es humaine, réponds simplement que tu es Anita, l’assistante virtuelle de Mr RHAFF SERVICE.";
 import { migrateAdmin, handleAdminCatalog, paymentCatalog, loadCatalog } from './admin-catalog.js';
+import {insertWithAutoPlan} from './v4-operations.js';
 import { migrateOperations, operationPath, handleOperations, signal, accountRestricted } from './admin-operations.js';
 const MAX_ASSISTANT_MESSAGES = 10;
 const MAX_ASSISTANT_MESSAGE_CHARS = 2000;
@@ -561,10 +562,9 @@ async function handlePaymentStart(request, env, auth) {
   const previous=await env.DB.prepare(`SELECT *,${CHECKOUT_EXPIRY_SQL} AS expires_at FROM app_payments WHERE reference=? AND user_id=?`).bind(reference,userId).first();
   if(previous){if(previous.product_name!==productName||Number(previous.amount)!==amount||previous.payment_kind!==paymentKind)return json({error:'request_id_conflict'},409);if(activeCheckout(previous))return checkoutReply(previous);return json({error:previous.status==='pending'&&checkoutExpires(previous)<=Math.floor(Date.now()/1000)?'payment_expired':'payment_attempt_exists',message:'Cette demande existe déjà. Vérifiez son état avant de réessayer.'},409);}
   // The single INSERT statement serializes concurrent requests, even from different tabs.
-  const inserted=await env.DB.prepare(
-    `INSERT INTO app_payments(reference,user_id,product_name,amount,payment_kind,status,provider)
-     SELECT ?,?,?,?,?,'creating',? WHERE NOT EXISTS(SELECT 1 FROM app_payments WHERE user_id=? AND product_name=? AND amount=? AND payment_kind=? AND status IN ('creating','pending') AND ${CHECKOUT_EXPIRY_SQL}>CAST(strftime('%s','now') AS INTEGER)) ON CONFLICT(reference) DO NOTHING`,
-  ).bind(reference,userId,productName,amount,paymentKind,provider,userId,productName,amount,paymentKind).run();
+  const inserted=insertWithAutoPlan(env,reference,purchase,`INSERT INTO app_payments(reference,user_id,product_name,amount,payment_kind,status,provider)
+     SELECT ?,?,?,?,?,'creating',? WHERE NOT EXISTS(SELECT 1 FROM app_payments WHERE user_id=? AND product_name=? AND amount=? AND payment_kind=? AND status IN ('creating','pending') AND ${CHECKOUT_EXPIRY_SQL}>CAST(strftime('%s','now') AS INTEGER)) ON CONFLICT(reference) DO NOTHING`,[reference,userId,productName,amount,paymentKind,provider,userId,productName,amount,paymentKind]);
+  if(inserted.catalogChanged)return json({error:"catalog_price_changed"},409);
   if(!inserted.meta?.changes){const same=await env.DB.prepare(`SELECT *,${CHECKOUT_EXPIRY_SQL} AS expires_at FROM app_payments WHERE reference=? AND user_id=?`).bind(reference,userId).first();if(same&&(same.product_name!==productName||Number(same.amount)!==amount||same.payment_kind!==paymentKind))return json({error:'request_id_conflict'},409);const p=same||await matchingCheckout(env,userId,productName,amount,paymentKind);if(activeCheckout(p))return checkoutReply(p);return json({error:'payment_attempt_exists',message:'Paiement en cours de création. Réessayez dans quelques secondes.'},409);}
 
 
@@ -688,10 +688,9 @@ async function handlePayFromBalance(request, env, auth) {
   const replay=async()=>{if(!attempt)return null;const o=await env.DB.prepare("SELECT product_name,amount,status FROM app_orders WHERE ref=? AND user_id=? AND payment_source='balance'").bind(ref,gate.session.user.id).first();if(!o)return null;if(!['paid','delivered'].includes(o.status))return json({error:'payment_attempt_exists'},409);if(o.product_name!==productName||Number(o.amount)!==amount)return json({error:'request_id_conflict'},409);const w=await env.DB.prepare('SELECT balance FROM app_wallets WHERE user_id=?').bind(gate.session.user.id).first();return json({success:true,ref,balance:Number(w?.balance||0),product_name:productName,amount});};
   const previous=await replay();if(previous)return previous;
   try {
-    await env.DB.prepare(
-      `INSERT INTO app_orders(user_id,ref,product_name,amount,status,payment_source)
-       SELECT ?,?,?,?,'paid','balance' WHERE NOT EXISTS(SELECT 1 FROM app_payments WHERE user_id=? AND product_name=? AND amount=? AND payment_kind='purchase' AND status IN ('creating','pending') AND ${CHECKOUT_EXPIRY_SQL}>CAST(strftime('%s','now') AS INTEGER))`,
-    ).bind(gate.session.user.id, ref, productName, amount,gate.session.user.id,productName,amount).run();
+    const insertedOrder=insertWithAutoPlan(env,ref,purchase,`INSERT INTO app_orders(user_id,ref,product_name,amount,status,payment_source)
+       SELECT ?,?,?,?,'paid','balance' WHERE NOT EXISTS(SELECT 1 FROM app_payments WHERE user_id=? AND product_name=? AND amount=? AND payment_kind='purchase' AND status IN ('creating','pending') AND ${CHECKOUT_EXPIRY_SQL}>CAST(strftime('%s','now') AS INTEGER))`,[gate.session.user.id, ref, productName, amount,gate.session.user.id,productName,amount]);
+    if(insertedOrder.catalogChanged)return json({error:"catalog_price_changed"},409);
     const completed=await env.DB.prepare('SELECT ref FROM app_orders WHERE ref=? AND user_id=?').bind(ref,gate.session.user.id).first();if(!completed)return json({error:'payment_pending',message:'Un paiement est déjà en attente.'},409);
   } catch (error) {
     const existing=await replay();if(existing)return existing;
@@ -741,7 +740,7 @@ async function handleWithdrawal(request, env, auth) {
 async function handleReviews(request, env, auth) {
   if (request.method === "GET") {
     const rows = await env.DB.prepare(
-      "SELECT author,service,rating,comment,created_at FROM app_reviews WHERE id NOT IN (SELECT review_id FROM app_hidden_reviews) ORDER BY created_at DESC LIMIT 30",
+      "SELECT author,service,rating,comment,created_at FROM app_reviews WHERE id NOT IN (SELECT review_id FROM app_hidden_reviews) AND datetime(created_at)<=CURRENT_TIMESTAMP ORDER BY created_at DESC LIMIT 100",
     ).all();
     return json({ reviews: rows.results || [] });
   }
@@ -874,6 +873,7 @@ async function handleProductImages(request, env, auth, url) {
   const match = url.pathname.match(/^\/api\/app\/product-images\/([a-z0-9-]{1,80})$/i);
   if (!match) return json({ error: "not_found" }, 404);
   const productId = match[1];
+  if(env.AUTH_DB.prepare("SELECT 1 FROM app_catalog_deleted WHERE product_id=?").get(productId))return json({error:"product_deleted"},404);
   const form = await request.formData();
   const file = form.get("file");
   if (!(file instanceof File)) return json({ error: "file_required" }, 400);
@@ -885,11 +885,12 @@ async function handleProductImages(request, env, auth, url) {
     httpMetadata: { contentType: file.type, cacheControl: "public, max-age=31536000, immutable" },
   });
   const imageUrl = `${AUTH_BASE_URL}/media/${key}`;
-  await env.DB.prepare(
+  const savedImage=await env.DB.prepare(
     `INSERT INTO app_product_images(product_id,image_key,image_url,updated_at)
-     VALUES(?,?,?,CURRENT_TIMESTAMP)
+     SELECT ?,?,?,CURRENT_TIMESTAMP WHERE NOT EXISTS(SELECT 1 FROM app_catalog_deleted WHERE product_id=?)
      ON CONFLICT(product_id) DO UPDATE SET image_key=excluded.image_key,image_url=excluded.image_url,updated_at=CURRENT_TIMESTAMP`,
-  ).bind(productId, key, imageUrl).run();
+  ).bind(productId, key, imageUrl,productId).run();
+  if(!savedImage.meta?.changes){await env.PRODUCT_IMAGES.delete(key);return json({error:"product_deleted"},409);}
   if (previous?.image_key && previous.image_key !== key) {
     await env.PRODUCT_IMAGES.delete(previous.image_key).catch(() => {});
   }

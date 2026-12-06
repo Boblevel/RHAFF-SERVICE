@@ -1,4 +1,5 @@
 import { BASE_PRODUCTS } from './catalog-seed.js';
+import {autoMaterial} from './v4-operations.js';
 
 const ORIGINS = new Set(['https://rhaffservice.com','https://www.rhaffservice.com']);
 const CATEGORIES = new Set(['comptes','vpn','ia','formation','streaming','social']);
@@ -15,6 +16,7 @@ const money = x => Number.isSafeInteger(x)&&x>=1&&x<=5_000_000;
 
 export async function migrateAdmin(env) {
   for (const sql of [
+    'CREATE TABLE IF NOT EXISTS app_catalog_deleted(product_id TEXT PRIMARY KEY,deleted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)',
     'CREATE TABLE IF NOT EXISTS app_catalog_versions (revision INTEGER PRIMARY KEY, changes_json TEXT NOT NULL, actor_id TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)',
     'CREATE TABLE IF NOT EXISTS app_admin_audit (id INTEGER PRIMARY KEY AUTOINCREMENT, actor_id TEXT NOT NULL, action TEXT NOT NULL, target TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)',
     'CREATE TABLE IF NOT EXISTS app_hidden_reviews (review_id INTEGER PRIMARY KEY)',
@@ -39,7 +41,7 @@ export async function migrateAdmin(env) {
 function normalize(raw,original) {
   if (!raw || typeof raw!=='object' || Array.isArray(raw) || typeof raw.id!=='string' || !ID.test(raw.id) || ['constructor','prototype'].includes(raw.id)) throw Error('Identifiant invalide');
   const mode=raw.kind;
-  if (original ? mode!==kind(original) : !['fixed','options'].includes(mode)) throw Error('Type de produit invalide');
+  if (original ? mode!==kind(original)&&!(kind(original)==='fixed'&&mode==='options') : !['fixed','options'].includes(mode)) throw Error('Type de produit invalide');
   const p={id:raw.id,kind:mode,active:raw.active===true};
   if(raw.position!==undefined){if(!Number.isSafeInteger(raw.position)||raw.position<1||raw.position>MAX)throw Error('Position invalide');p.position=raw.position;}
   if (typeof raw.active!=='boolean'||!CATEGORIES.has(raw.cat)) throw Error('Catégorie ou visibilité invalide');
@@ -64,6 +66,7 @@ function merge(e){
   p.adminFields=fields.filter(f=>e.id==='vpn-premium'||!initial||initial[f]!==e[f]);
   if(e.kind==='fixed'){p.price=e.price;if(!initial||initial.price!==e.price||initial.name!==e.name)p.wa=`Bonjour, je souhaite commander ${e.name} (${e.price} XOF).`;}
   if(e.kind==='options'){
+    delete p.free;delete p.directUrl;delete p.waSelect;
     if(!initial||JSON.stringify(initial.options)!==JSON.stringify(e.options)||initial.name!==e.name){p.vpnOptions=e.options.map(o=>({...o,wa:`Bonjour, je souhaite commander ${e.name} — ${o.label} (${o.price} XOF).`}));p.price=e.options[0].price;p.wa=`Bonjour, je souhaite commander ${e.name}.`;}
   }
   if(e.kind==='quote')p.waSelect=e.options.map(o=>o.label);
@@ -74,6 +77,7 @@ export async function loadCatalog(env){
   const changes=(row?JSON.parse(row.changes_json):[]).map(e=>{if(e.id!=='vpn-premium'||e.kind==='free')return e;const {price,options,...rest}=e;return {...rest,kind:'free',short:"Téléchargez gratuitement Barka Tunnel. Les abonnements VPN restent payants.",desc:"Application Barka Tunnel pour Android. Téléchargement gratuit ; les abonnements VPN sont disponibles dans l’application."};});
   const entries=new Map([...BASE.values()].map(p=>[p.id,editable(p)]));
   for(const e of changes) entries.set(e.id,normalize(e,BASE.get(e.id)));
+  const deleted=new Set((await env.DB.prepare('SELECT product_id FROM app_catalog_deleted').all()).results.map(r=>r.product_id));for(const id of deleted)entries.delete(id);
   const ordered=[...entries.values()].map((e,i)=>({...e,position:e.position??i+1})).sort((a,b)=>a.position-b.position);
   return {revision:row?Number(row.revision):0,entries:ordered,changes,products:ordered.map(merge).filter(Boolean)};
 }
@@ -128,10 +132,25 @@ export async function handleAdminCatalog(request,env,auth,url){
   if(path==='/api/app/admin/me'&&method==='GET')return ok({name:user.name,email:user.email});
   if(path==='/api/app/admin/dashboard'&&method==='GET')return ok(await dashboard(env));
   if(path==='/api/app/admin/catalog'&&method==='GET'){const {revision,entries}=await loadCatalog(env);return ok({revision,entries:entries.map(e=>{const base=BASE.get(e.id);return {...e,productIcon:e.productIcon||(FEATURE_ICONS_V13.has(base?.icon)?base.icon:'fa-box'),features:e.features??[...(base?.tags||[]).map(t=>{const m=typeof t==='string'&&t.match(/^<i class="fa-solid (fa-[a-z0-9-]+)"><\/i>\s*(.*)$/);return m?{icon:FEATURE_ICONS_V13.has(m[1])?m[1]:'fa-box',label:m[2]}:{icon:'fa-box',label:String(t)};}),{icon:'fa-bolt',label:'Livraison rapide'}]};})});}
+  if(path==='/api/app/admin/catalog-material'){const c=await loadCatalog(env);return autoMaterial(request,env,user,url,c.entries);}
+  if(path==='/api/app/admin/catalog-delete'&&method==='POST'){
+    let b;try{b=await body(request);}catch{return fail('invalid_json');}if(!ID.test(String(b.id||''))||b.confirm!==b.id)return fail('invalid_confirmation');
+    const c=await loadCatalog(env);if(b.revision!==c.revision)return fail('catalog_conflict_reload',409);if(!c.entries.some(p=>p.id===b.id))return fail('not_found',404);
+    const db=env.AUTH_DB;let key;
+    const done=auditedWrite(env,user.id,'catalog_delete',b.id,d=>{
+      const latest=d.prepare('SELECT COALESCE(MAX(revision),0) n FROM app_catalog_versions').get().n;if(latest!==c.revision)return false;
+      key=d.prepare('SELECT image_key FROM app_product_images WHERE product_id=?').get(b.id)?.image_key;
+      d.prepare('INSERT INTO app_catalog_deleted(product_id) VALUES(?)').run(b.id);
+      d.prepare('DELETE FROM app_product_images WHERE product_id=?').run(b.id);d.prepare('DELETE FROM app_auto_products WHERE product_id=?').run(b.id);
+      d.prepare('INSERT INTO app_catalog_versions(revision,changes_json,actor_id) VALUES(?,?,?)').run(c.revision+1,JSON.stringify(c.changes.filter(p=>p.id!==b.id)),user.id);return true;
+    });if(!done)return fail('catalog_conflict_reload',409);
+    let imageRemoved=true;if(key)try{await env.PRODUCT_IMAGES.delete(key);}catch{imageRemoved=false;}
+    return ok({success:true,revision:c.revision+1,image_removed:imageRemoved});
+  }
   if(path==='/api/app/admin/catalog'&&method==='POST'){
     let b,e;try{b=await body(request);e=normalize(b.product,BASE.get(b.product?.id));}catch(err){return fail(err.message);}
     const current=await loadCatalog(env);if(!Number.isSafeInteger(b.revision)||b.revision!==current.revision)return fail('catalog_conflict_reload',409);
-    const old=current.entries.find(p=>p.id===e.id);if(old&&old.kind!==e.kind)return fail('Type de produit non modifiable');if(old?.features!==undefined&&e.features===undefined)e.features=old.features;if(old?.productIcon!==undefined&&e.productIcon===undefined)e.productIcon=old.productIcon;
+    const old=current.entries.find(p=>p.id===e.id);if((await env.DB.prepare('SELECT 1 FROM app_catalog_deleted WHERE product_id=?').bind(e.id).first()))return fail('Identifiant supprimé définitivement',409);if(old&&old.kind!==e.kind&&!(b.convert_to_options===true&&old.kind==='fixed'&&e.kind==='options'))return fail('Type de produit non modifiable');if(old?.features!==undefined&&e.features===undefined)e.features=old.features;if(old?.productIcon!==undefined&&e.productIcon===undefined)e.productIcon=old.productIcon;
     if(!old&&current.entries.length>=MAX)return fail('Limite produits atteinte');
     let changes=current.changes.filter(p=>p.id!==e.id);
     if(e.position!==undefined){const ordered=current.entries.filter(p=>p.id!==e.id);ordered.splice(Math.min(e.position-1,ordered.length),0,e);changes=ordered.map((p,i)=>({...p,position:i+1}));}else{if(old?.position!==undefined)e.position=old.position;changes.push(e);}
