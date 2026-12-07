@@ -1,5 +1,5 @@
 {
-  "revision": 35,
+  "revision": 37,
   "products": [
     {
       "id": "vpn-premium",
@@ -63,7 +63,7 @@
     {
       "id": "dark-gpt",
       "cat": "ia",
-      "name": "DARK GPT",
+      "name": "DARK GPT (IA NON CENSURÉ)",
       "short": "IA sans restriction — posez n'importe quelle question.",
       "desc": "Dark GPT à 5000 FCFA. Une intelligence artificielle sans limites qui répond à n'importe quelle question sans restriction. Idéal pour les professionnels cherchant des réponses sans filtre.",
       "kind": "fixed",
@@ -310,8 +310,17 @@
       "name": "SOUSCRIPTION PANEL VPS PRO MULTIPROTOCOLE",
       "short": "Panel VPS professionnel multiprotocole. Gérez vos clients, connexions et services VPN depuis une interface unique, rapide et intuitive.",
       "desc": "Prenez le contrôle de votre activité VPN avec notre panel VPS professionnel multiprotocole.\n\n• Gestion centralisée des comptes clients.\n• Création, renouvellement et suspension des accès.\n• Surveillance du trafic et des utilisateurs connectés.\n• Prise en charge de plusieurs protocoles VPN.\n• Compatibilité Debian et Ubuntu.\n• Administration simplifiée et automatisée.\n\nUne solution conçue pour les revendeurs VPN, administrateurs et professionnels exigeants.",
-      "kind": "fixed",
-      "price": 10000,
+      "kind": "options",
+      "options": [
+        {
+          "label": "1mois",
+          "price": 10000
+        },
+        {
+          "label": "2mois",
+          "price": 20000
+        }
+      ],
       "icon": "fa-cloud",
       "features": [
         {
