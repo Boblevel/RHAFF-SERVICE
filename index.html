@@ -213,7 +213,7 @@ function catalogFetchV11(url){const c=typeof AbortController==='function'?new Ab
 
 <style id="review-motion-fix">html[dir="rtl"] .reviews-track .review-card-carousel{direction:rtl}</style>
 <style id="rhaff-legal-styles">
-/* RHAFF legal pages: confined to the legal section and its detail dialog. */
+/* Legal pages only. No shared header or product styles. */
 #cgu .cgu-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;max-width:1120px}
 #cgu .cgu-card{position:relative;display:flex;flex-direction:column;gap:12px;min-width:0;padding:24px;text-decoration:none;color:var(--text);background:var(--bg2);overflow:hidden;border:1.5px solid var(--border2);border-radius:20px;box-shadow:0 8px 28px rgba(124,58,237,.05)}
 #cgu .cgu-card::before{content:"";position:absolute;inset:0 0 auto;height:3px;background:var(--grad)}
@@ -227,19 +227,20 @@ function catalogFetchV11(url){const c=typeof AbortController==='function'?new Ab
 #legalDetailPage{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;box-sizing:border-box;margin:0;border:0;padding:0;background:var(--bg);color:var(--text);overflow-y:auto;overscroll-behavior:contain;text-align:start}
 #legalDetailPage::backdrop{background:var(--bg)}
 body:has(#legalDetailPage[open]){overflow:hidden}
-#legalDetailPage .legal-shell{width:min(860px,100%);margin:0 auto;padding:16px 16px 48px;box-sizing:border-box}
-#legalDetailPage .legal-toolbar{position:sticky;top:8px;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px;background:var(--bg2);border:1px solid var(--border2);border-radius:16px;z-index:2;box-shadow:0 6px 24px rgba(124,58,237,.07)}
-#legalDetailPage .legal-back{display:inline-flex;align-items:center;gap:8px;padding:10px 14px;font:inherit;font-size:13px;font-weight:700;color:var(--text);background:var(--bg);border:1px solid var(--border2);border-radius:10px;cursor:pointer}
-#legalDetailPage .legal-brand{font-family:var(--font-h);font-size:13px;font-weight:800;color:var(--red);text-align:end}
-#legalDetailPage .legal-hero{margin:22px 0 16px;padding:26px 24px;background:var(--bg2);border:1px solid var(--border2);border-radius:20px;border-top:3px solid var(--red)}
-#legalDetailPage .legal-kicker{color:var(--violet);font-size:12px;font-weight:700;letter-spacing:.04em}
-#legalDetailPage h1{font-family:var(--font-h);font-size:clamp(24px,5vw,36px);line-height:1.2;margin:10px 0;color:var(--text)}
+#legalDetailPage .legal-shell{width:min(820px,100%);margin:0 auto;padding:12px 20px 48px;box-sizing:border-box}
+#legalDetailPage .legal-toolbar{position:sticky;top:0;display:flex;flex-flow:row nowrap;justify-content:space-between;align-items:center;gap:12px;padding:10px 12px;background:var(--bg);border:1px solid var(--border2);border-radius:14px;z-index:5;box-shadow:0 6px 24px rgba(124,58,237,.09);direction:ltr}
+#legalDetailPage .legal-back{display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:9px 14px;font:inherit;font-size:13px;font-weight:700;color:var(--text);background:var(--bg2);border:1px solid var(--border2);border-radius:10px;cursor:pointer}
+#legalDetailPage .legal-back:before{content:"←";font-size:18px;line-height:1}#legalDetailPage .legal-back i{display:none}
+#legalDetailPage .legal-brand{font-family:var(--font-h);font-size:12px;font-weight:800;color:var(--red);text-align:right;overflow-wrap:anywhere}
+#legalDetailPage .legal-hero{position:static;display:block;width:auto;height:auto;overflow:visible;margin:18px 0 18px;padding:28px 26px;background:var(--bg2);border:1px solid var(--border2);border-radius:18px;border-top:4px solid var(--red);box-sizing:border-box}
+#legalDetailPage .legal-kicker{color:var(--red);font-size:11px;font-weight:700;letter-spacing:.06em}
+#legalDetailPage h1{font-family:var(--font-h);font-size:clamp(24px,5vw,36px);line-height:1.2;margin:10px 0 12px;color:var(--text);overflow-wrap:anywhere}
 #legalDetailPage p{font-size:14px;line-height:1.75;color:var(--muted);margin:0;overflow-wrap:anywhere}
-#legalDetailPage .legal-articles{display:grid;gap:14px}
-#legalDetailPage .legal-article{background:var(--bg2);border:1px solid var(--border2);border-radius:16px;padding:20px}
-#legalDetailPage .legal-article h2{font-size:16px;line-height:1.4;margin:0 0 8px;color:var(--text)}
+#legalDetailPage .legal-articles{display:grid;gap:12px}
+#legalDetailPage .legal-article{background:var(--bg2);border:1px solid var(--border2);border-radius:14px;padding:22px;border-inline-start:3px solid var(--border2)}
+#legalDetailPage .legal-article h2{font-size:16px;line-height:1.4;margin:0 0 10px;color:var(--text);overflow-wrap:anywhere}
 @media(max-width:780px){#cgu .cgu-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:540px){#cgu .cgu-grid{grid-template-columns:minmax(0,1fr)}#cgu .cgu-card{padding:20px}#legalDetailPage .legal-hero{padding:22px 18px}#legalDetailPage .legal-article{padding:18px}}
+@media(max-width:540px){#cgu .cgu-grid{grid-template-columns:minmax(0,1fr)}#cgu .cgu-card{padding:20px}#legalDetailPage .legal-shell{padding:10px 14px 32px}#legalDetailPage .legal-toolbar{padding:8px 10px}#legalDetailPage .legal-hero{padding:22px 18px;margin:14px 0}#legalDetailPage .legal-article{padding:18px}}
 </style>
 </head>
 <body>
@@ -621,11 +622,11 @@ body:has(#legalDetailPage[open]){overflow:hidden}
       <button type="button" class="legal-back"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span class="legal-back-label">Retour</span></button>
       <div class="legal-brand">RHAFF SERVICE</div>
     </div>
-    <header class="legal-hero">
+    <div class="legal-hero">
       <div class="legal-kicker">Conditions d’utilisation</div>
       <h1 id="legalDetailTitle"></h1>
       <p id="legalDetailSummary"></p>
-    </header>
+    </div>
     <div class="legal-articles"></div>
   </div>
 </dialog>
