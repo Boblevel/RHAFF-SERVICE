@@ -773,7 +773,7 @@ async function handleReviews(request,env,auth){
   const db=env.AUTH_DB,url=new URL(request.url);
   if(request.method==='GET'){
     const pid=url.searchParams.get('product_id');let args=[],filter='';
-    if(pid!==null){const {products}=await loadCatalog(env),p=products.find(x=>x.id===pid);if(!p)return json({reviews:[]});filter=' AND (e.product_id=? OR (e.product_id IS NULL AND lower(trim(r.service))=lower(trim(?))))';args=[pid,p.name];}
+    if(pid!==null){const {products}=await loadCatalog(env),p=products.find(x=>x.id===pid);if(!p)return json({reviews:[]});filter=' AND (e.product_id=? OR (e.product_id IS NULL AND (lower(trim(r.service))=lower(trim(?)) OR (?=\'vpn-premium\' AND trim(r.service) IN (\'CONNEXION ILLIMITÉ\',\'CONNEXION ILLIMITÉ 🇧🇫🇳🇪🇹🇬🇮🇪\',\'CONNEXION ILLIMITÉ 🇧🇫🇳🇪🇹🇬🇨🇮\')))))';args=[pid,p.name,pid];}
     const rows=db.prepare(`SELECT r.id,r.author,r.service,r.rating,r.comment,r.created_at,e.country,e.product_id,COALESCE(e.legacy,0) legacy,CASE WHEN e.photo IS NOT NULL THEN 1 ELSE 0 END photo FROM app_reviews r LEFT JOIN app_review_extras e ON e.review_id=r.id WHERE NOT EXISTS(SELECT 1 FROM app_hidden_reviews h WHERE h.review_id=r.id) AND datetime(r.created_at)<=CURRENT_TIMESTAMP${filter} ORDER BY datetime(r.created_at) DESC,r.id DESC LIMIT 100`).all(...args);
     return json({reviews:rows.map(r=>({...r,photo:r.photo?`${AUTH_BASE_URL}/api/app/review-photo?id=${r.id}`:null}))},200,{'Cache-Control':'no-store'});
   }
