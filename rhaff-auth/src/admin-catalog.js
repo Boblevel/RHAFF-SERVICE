@@ -148,7 +148,7 @@ function auditedWrite(env,actor,action,target,fn){
   const db=env.AUTH_DB;if(!db||typeof db.exec!=='function')throw Error('Transaction locale indisponible');
   db.exec('BEGIN IMMEDIATE');try{const changed=fn(db);if(!changed){db.exec('ROLLBACK');return false;}db.prepare('INSERT INTO app_admin_audit(actor_id,action,target) VALUES(?,?,?)').run(actor,action,String(target));db.exec('COMMIT');return true;}catch(e){try{db.exec('ROLLBACK');}catch{}throw e;}
 }
-export async function handleAdminCatalog(request,env,auth,url){
+export async function handleAdminCatalog(request,env,auth,url,validateReviewPhoto){
   const path=url.pathname,method=request.method;
   if(path==='/api/app/catalog'){
     if(method!=='GET')return fail('method_not_allowed',405);
@@ -201,6 +201,19 @@ export async function handleAdminCatalog(request,env,auth,url){
   if(path==='/api/app/admin/order-deliver'&&method==='POST'){
     let b;try{b=await body(request);}catch{return fail('invalid_json');}if(!Number.isSafeInteger(b.id)||b.id<1)return fail('invalid_id');
     const changed=auditedWrite(env,user.id,'order_delivered',b.id,db=>Number(db.prepare("UPDATE app_orders SET status='delivered' WHERE id=? AND status='paid'").run(b.id).changes)===1);return changed?ok({success:true}):fail('order_not_paid_or_already_delivered',409);
+  }
+  if(path==='/api/app/admin/review-photo'&&method==='POST'){
+    let b;try{b=await body(request);}catch{return fail('invalid_json');}
+    if(!b||!Number.isSafeInteger(b.id)||b.id<1||typeof b.photo_data!=='string')return fail('invalid_review');
+    const photo=validateReviewPhoto(b.photo_data);if(!photo)return fail('invalid_photo',400);
+    let quota=false;
+    const changed=auditedWrite(env,user.id,'review_photo_updated',b.id,db=>{
+      if(!db.prepare('SELECT 1 FROM app_reviews WHERE id=?').get(b.id))return false;
+      const used=Number(db.prepare('SELECT COALESCE(SUM(length(photo)),0) n FROM app_review_extras WHERE review_id<>?').get(b.id).n);
+      if(used+photo.length>32*1024*1024){quota=true;return false;}
+      db.prepare('INSERT INTO app_review_extras(review_id,photo) VALUES(?,?) ON CONFLICT(review_id) DO UPDATE SET photo=excluded.photo').run(b.id,photo);return true;
+    });
+    return quota?fail('photo_quota_reached',507):changed?ok({success:true}):fail('not_found',404);
   }
   if(path==='/api/app/admin/review-delete'&&method==='POST'){
     let b;try{b=await body(request);}catch{return fail('invalid_json');}if(!Number.isSafeInteger(b.id)||b.id<1||b.confirm!==true)return fail('invalid_confirmation');

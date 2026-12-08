@@ -774,8 +774,8 @@ async function handleReviews(request,env,auth){
   if(request.method==='GET'){
     const pid=url.searchParams.get('product_id');let args=[],filter='';
     if(pid!==null){const {products}=await loadCatalog(env),p=products.find(x=>x.id===pid);if(!p)return json({reviews:[]});filter=' AND (e.product_id=? OR (e.product_id IS NULL AND (lower(trim(r.service))=lower(trim(?)) OR (?=\'vpn-premium\' AND trim(r.service) IN (\'CONNEXION ILLIMITÉ\',\'CONNEXION ILLIMITÉ 🇧🇫🇳🇪🇹🇬🇮🇪\',\'CONNEXION ILLIMITÉ 🇧🇫🇳🇪🇹🇬🇨🇮\')))))';args=[pid,p.name,pid];}
-    const rows=db.prepare(`SELECT r.id,r.author,r.service,r.rating,r.comment,r.created_at,e.country,e.product_id,COALESCE(e.legacy,0) legacy,CASE WHEN e.photo IS NOT NULL THEN 1 ELSE 0 END photo FROM app_reviews r LEFT JOIN app_review_extras e ON e.review_id=r.id WHERE NOT EXISTS(SELECT 1 FROM app_hidden_reviews h WHERE h.review_id=r.id) AND NOT EXISTS(SELECT 1 FROM app_pending_reviews q WHERE q.review_id=r.id) AND datetime(r.created_at)<=CURRENT_TIMESTAMP${filter} ORDER BY datetime(r.created_at) DESC,r.id DESC LIMIT 100`).all(...args);
-    return json({reviews:rows.map(r=>({...r,photo:r.photo?`${AUTH_BASE_URL}/api/app/review-photo?id=${r.id}`:null}))},200,{'Cache-Control':'no-store'});
+    const rows=db.prepare(`SELECT r.id,r.author,r.service,r.rating,r.comment,r.created_at,e.country,e.product_id,COALESCE(e.legacy,0) legacy,e.photo AS photo FROM app_reviews r LEFT JOIN app_review_extras e ON e.review_id=r.id WHERE NOT EXISTS(SELECT 1 FROM app_hidden_reviews h WHERE h.review_id=r.id) AND NOT EXISTS(SELECT 1 FROM app_pending_reviews q WHERE q.review_id=r.id) AND datetime(r.created_at)<=CURRENT_TIMESTAMP${filter} ORDER BY datetime(r.created_at) DESC,r.id DESC LIMIT 100`).all(...args);
+    return json({reviews:await Promise.all(rows.map(async ({photo,...r})=>{const version=photo?Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',photo)),x=>x.toString(16).padStart(2,'0')).join(''):null;return {...r,photo:version?`${AUTH_BASE_URL}/api/app/review-photo?id=${r.id}&v=${version}`:null};}))},200,{'Cache-Control':'no-store'});
   }
   if(request.method!=='POST')return json({error:'method_not_allowed'},405);
   const gate=await requireSession(request,auth);if(gate.response)return gate.response;
@@ -1012,7 +1012,7 @@ export async function handleAppRequest(request, env, auth) {
       const session = await sessionFor(request, auth);
       if (session?.user?.id && accountRestricted(env, session.user.id)) return json({ error: "account_restricted" }, 403);
     }
-    if (url.pathname === "/api/app/catalog" || url.pathname.startsWith("/api/app/admin/")) return await handleAdminCatalog(request, env, auth, url);
+    if (url.pathname === "/api/app/catalog" || url.pathname.startsWith("/api/app/admin/")) return await handleAdminCatalog(request, env, auth, url, reviewWebp);
     if (url.pathname.startsWith("/media/")) return await handleMedia(request, env, url);
     if(url.pathname==='/api/webhooks/alphapay'){if(request.method==='GET'||request.method==='HEAD')return json({ok:true,service:"alphapay-webhook"});if(request.method==='POST')return await handleAlphaWebhook(request,env);}
     if (url.pathname === "/api/webhooks/saspay" && request.method === "POST") return await handleWebhook(request, env);
