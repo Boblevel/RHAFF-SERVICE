@@ -764,7 +764,7 @@ function reviewWebp(raw){
 async function handleReviewPhoto(request,env,auth,url){
   if(!['GET','HEAD'].includes(request.method))return json({error:'method_not_allowed'},405);
   const id=Number(url.searchParams.get('id'));if(!Number.isSafeInteger(id)||id<1)return json({error:'not_found'},404);
-  const row=env.AUTH_DB.prepare(`SELECT e.photo,EXISTS(SELECT 1 FROM app_hidden_reviews h WHERE h.review_id=r.id) hidden FROM app_review_extras e JOIN app_reviews r ON r.id=e.review_id WHERE r.id=? AND e.photo IS NOT NULL`).get(id);
+  const row=env.AUTH_DB.prepare(`SELECT e.photo,(EXISTS(SELECT 1 FROM app_hidden_reviews h WHERE h.review_id=r.id) OR EXISTS(SELECT 1 FROM app_pending_reviews q WHERE q.review_id=r.id)) hidden FROM app_review_extras e JOIN app_reviews r ON r.id=e.review_id WHERE r.id=? AND e.photo IS NOT NULL`).get(id);
   if(!row)return json({error:'not_found'},404);
   if(row.hidden){const session=await sessionFor(request,auth);if(!session?.user?.emailVerified||!isAdminEmail(env,session.user.email))return json({error:'not_found'},404);}
   return new Response(request.method==='HEAD'?null:row.photo,{headers:{'Content-Type':'image/webp','Cache-Control':'private, no-store, max-age=0','X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'same-site','Content-Security-Policy':"default-src 'none'; sandbox"}});
@@ -774,7 +774,7 @@ async function handleReviews(request,env,auth){
   if(request.method==='GET'){
     const pid=url.searchParams.get('product_id');let args=[],filter='';
     if(pid!==null){const {products}=await loadCatalog(env),p=products.find(x=>x.id===pid);if(!p)return json({reviews:[]});filter=' AND (e.product_id=? OR (e.product_id IS NULL AND (lower(trim(r.service))=lower(trim(?)) OR (?=\'vpn-premium\' AND trim(r.service) IN (\'CONNEXION ILLIMITÉ\',\'CONNEXION ILLIMITÉ 🇧🇫🇳🇪🇹🇬🇮🇪\',\'CONNEXION ILLIMITÉ 🇧🇫🇳🇪🇹🇬🇨🇮\')))))';args=[pid,p.name,pid];}
-    const rows=db.prepare(`SELECT r.id,r.author,r.service,r.rating,r.comment,r.created_at,e.country,e.product_id,COALESCE(e.legacy,0) legacy,CASE WHEN e.photo IS NOT NULL THEN 1 ELSE 0 END photo FROM app_reviews r LEFT JOIN app_review_extras e ON e.review_id=r.id WHERE NOT EXISTS(SELECT 1 FROM app_hidden_reviews h WHERE h.review_id=r.id) AND datetime(r.created_at)<=CURRENT_TIMESTAMP${filter} ORDER BY datetime(r.created_at) DESC,r.id DESC LIMIT 100`).all(...args);
+    const rows=db.prepare(`SELECT r.id,r.author,r.service,r.rating,r.comment,r.created_at,e.country,e.product_id,COALESCE(e.legacy,0) legacy,CASE WHEN e.photo IS NOT NULL THEN 1 ELSE 0 END photo FROM app_reviews r LEFT JOIN app_review_extras e ON e.review_id=r.id WHERE NOT EXISTS(SELECT 1 FROM app_hidden_reviews h WHERE h.review_id=r.id) AND NOT EXISTS(SELECT 1 FROM app_pending_reviews q WHERE q.review_id=r.id) AND datetime(r.created_at)<=CURRENT_TIMESTAMP${filter} ORDER BY datetime(r.created_at) DESC,r.id DESC LIMIT 100`).all(...args);
     return json({reviews:rows.map(r=>({...r,photo:r.photo?`${AUTH_BASE_URL}/api/app/review-photo?id=${r.id}`:null}))},200,{'Cache-Control':'no-store'});
   }
   if(request.method!=='POST')return json({error:'method_not_allowed'},405);
@@ -792,7 +792,9 @@ async function handleReviews(request,env,auth){
     if(photo&&Number(db.prepare('SELECT COALESCE(SUM(length(photo)),0) n FROM app_review_extras').get().n)+photo.length>32*1024*1024){db.exec('ROLLBACK');return json({error:'photo_quota_reached',message:'Espace photo plein. Vous pouvez publier sans photo.'},507);}
     const id=Number(db.prepare('INSERT INTO app_reviews(user_id,author,service,rating,comment) VALUES(?,?,?,?,?)').run(uid,author,service,rating,comment).lastInsertRowid);
     if(country||pid||photo)db.prepare('INSERT INTO app_review_extras(review_id,country,product_id,photo) VALUES(?,?,?,?)').run(id,country,pid,photo);
-    db.exec('COMMIT');return json({success:true,id},201);
+    db.prepare('INSERT INTO app_hidden_reviews(review_id) VALUES(?)').run(id);
+    db.prepare('INSERT INTO app_pending_reviews(review_id) VALUES(?)').run(id);
+    db.exec('COMMIT');return json({success:true,id,pending:true},201);
   }catch(e){db.exec('ROLLBACK');throw e;}
 }
 
