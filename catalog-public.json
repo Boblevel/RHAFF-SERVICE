@@ -1,5 +1,5 @@
 {
-  "revision": 41,
+  "revision": 42,
   "products": [
     {
       "id": "vpn-premium",
@@ -57,7 +57,7 @@
       "short": "Bibliothèque d'applications APK premium.",
       "desc": "Accès à une bibliothèque d'applications APK premium à 4 000 XOF.",
       "kind": "fixed",
-      "price": 200,
+      "price": 4000,
       "icon": "fa-mobile-screen"
     },
     {
